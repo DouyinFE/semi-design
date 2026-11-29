@@ -105,7 +105,7 @@ export interface selectMethod {
     focus?: () => void;
     close?: () => void;
     open?: () => void;
-    rePosition?: () => void;
+    rePosition?: () => void
 }
 export type SelectSize = 'small' | 'large' | 'default';
 
@@ -198,15 +198,15 @@ export type SelectProps<T = BasicSelectValue> = {
     showRestTagsPopover?: boolean;
     restTagsPopoverProps?: PopoverProps
 } & Pick<
-    TooltipProps,
-    | 'spacing'
-    | 'getPopupContainer'
-    | 'motion'
-    | 'autoAdjustOverflow'
-    | 'mouseLeaveDelay'
-    | 'mouseEnterDelay'
-    | 'stopPropagation'
-    | 'rePosKey'
+TooltipProps,
+| 'spacing'
+| 'getPopupContainer'
+| 'motion'
+| 'autoAdjustOverflow'
+| 'mouseLeaveDelay'
+| 'mouseEnterDelay'
+| 'stopPropagation'
+| 'rePosKey'
 >;
 
 export interface SelectState {
@@ -638,19 +638,16 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                 if ('renderOptionItem' in this.props) {
                     optionClassName = `.${prefixcls}-option-custom-selected`;
                     if (index !== undefined) {
-                        optionClassName = `.${prefixcls}-option-custom:nth-child(${index + 1})`;
+                        optionClassName = `.${prefixcls}-option-custom`;
                     }
                 } else {
                     optionClassName = `.${prefixcls}-option-selected`;
                     if (index !== undefined) {
-                        optionClassName = `.${prefixcls}-option:nth-child(${index + 1})`;
+                        optionClassName = `.${prefixcls}-option`;
                     }
                 }
 
-                let destNode = document.querySelector(`#${prefixcls}-${this.selectOptionListID} ${optionClassName}`) as HTMLDivElement;
-                if (Array.isArray(destNode)) {
-                    destNode = destNode[0];
-                }
+                const destNode = document.querySelectorAll(`#${prefixcls}-${this.selectOptionListID} ${optionClassName}`)[index ?? 0] as HTMLDivElement;
                 if (destNode) {
                     /**
                      * Scroll the first selected item into view.
@@ -746,7 +743,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
     }
 
     renderDropdownInput() {
-        const { size, multiple, disabled, inputProps, filter, searchPosition, searchPlaceholder } = this.props;
+        const { size, multiple, disabled, inputProps, filter, searchPosition, searchPlaceholder, autoFocus, preventScroll } = this.props;
         const { inputValue, focusIndex } = this.state;
         const wrapperCls = cls(`${prefixcls}-dropdown-search-wrapper`, {
 
@@ -764,6 +761,9 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
             onChange: this.handleInputChange,
             placeholder: searchPlaceholder,
             showClear: true,
+            // This input mounts after the popup commits, later than the open callback that tries to focus it
+            autoFocus,
+            preventScroll,
             ...inputProps,
             /**
              * When searchPosition is trigger, the keyboard events are bound to the outer trigger div, so there is no need to listen in input.
@@ -819,8 +819,8 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         this.foundation.onSelect(option, optionIndex, e);
     }
 
-    onClear(e: React.MouseEvent) {
-        e.nativeEvent.stopImmediatePropagation();
+    onClear(e?: React.MouseEvent) {
+        e?.nativeEvent.stopImmediatePropagation();
         this.foundation.handleClearClick(e as any);
     }
 
@@ -1003,7 +1003,6 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         return (
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions
             <div
-                id={`${prefixcls}-${this.selectOptionListID}`}
                 className={cls({
                     // When emptyContent is null and the option is empty, there is no need for the drop-down option for the user,
                     // so there is no need to set padding through this className
@@ -1016,6 +1015,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                 {outerTopSlot ? <div className={`${prefixcls}-option-list-outer-top-slot`} onMouseEnter={() => this.foundation.handleSlotMouseEnter()}>{outerTopSlot}</div> : null}
                 {searchPosition === strings.SEARCH_POSITION_DROPDOWN && filter ? this.renderDropdownInput() : null}
                 <div
+                    id={`${prefixcls}-${this.selectOptionListID}`}
                     style={{ maxHeight: `${maxHeight}px` }}
                     className={optionListCls}
                     role="listbox"
@@ -1086,7 +1086,6 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
 
         const { content, isRenderInTag } = (renderSelectedItem as RenderMultipleSelectedItemFn)(item[1], { index: i, disabled, onClose });
         const basic = {
-            disabled,
             closable: !disabled,
             onClose,
         };
@@ -1122,7 +1121,6 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         }
         const { content, isRenderInTag } = (renderSelectedItem as RenderMultipleSelectedItemFn)(item[1], { index: i, disabled, onClose });
         const basic = {
-            disabled,
             closable: !disabled,
             onClose,
         };
@@ -1191,7 +1189,8 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
     handleOverflow(items: [React.ReactNode, any][]) {
         const { overflowItemCount, selections } = this.state;
         const { maxTagCount } = this.props;
-        const newOverFlowItemCount = selections.size - maxTagCount > 0 ? selections.size - maxTagCount + items.length - 1 : items.length - 1;
+        const hiddenByCount = Math.max(0, selections.size - (maxTagCount ?? selections.size));
+        const newOverFlowItemCount = hiddenByCount + Math.max(0, items.length - 1);
         if (overflowItemCount !== newOverFlowItemCount) {
             this.foundation.updateOverflowItemCount(selections.size, newOverFlowItemCount);
         }
@@ -1204,6 +1203,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         return (
             <div className={`${prefixcls}-content-wrapper-collapse`}>
                 <OverflowList
+                    style={{ flex: 1 }}
                     items={normalTags}
                     itemKey={item => item?.[1]?.value}
                     overflowRenderer={overflowItems => this.renderOverflow(overflowItems as [React.ReactNode, any][], length - 1)}
