@@ -99,6 +99,7 @@ export interface UploadAdapter<P = Record<string, any>, S = Record<string, any>>
 
 class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends BaseFoundation<UploadAdapter<P, S>, P, S> {
     destroyState: boolean = false;
+    _pendingRequests: Set<XMLHttpRequest> = new Set();
     /**
      * Canonical storage for objectURL created by this Upload instance.
      * Do NOT rely on React state localUrls because setState is async and may lose updates
@@ -160,10 +161,7 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
         // In controlled mode, parent may keep and pass back fileList with blob url.
         // Sync them into internal map so later remove/clear can revoke correctly.
         this._syncLocalUrlsFromFileList();
-        const { disabled, addOnPasting } = this.getProps();
-        if (addOnPasting && !disabled) {
-            this.bindPastingHandler();
-        }
+        this.syncPastingHandler();
     }
 
     /**
@@ -193,16 +191,15 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
     }
 
     destroy() {
-        const { disabled, addOnPasting } = this.getProps();
         // Do NOT revoke objectURL on unmount.
         // In controlled mode, parent may keep and pass back fileList with blob url;
         // revoking here will cause preview/blob ERR_FILE_NOT_FOUND after remount.
-        if (!disabled) {
-            this.unbindPastingHandler();
-        }
+        this.unbindPastingHandler();
         this._batchFileList = null;
         this._latestFileList = null;
         this.destroyState = true;
+        this._pendingRequests.forEach(xhr => xhr.abort());
+        this._pendingRequests.clear();
     }
 
     /**
@@ -714,6 +711,7 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
 
         formData.append(fileName, fileInstance);
         xhr.open('post', action, true);
+        xhr.timeout = option.timeout || 0;
 
         if (option.withCredentials && 'withCredentials' in xhr) {
             xhr.withCredentials = true;
@@ -741,6 +739,7 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
                 this.handleError({ e, xhr, fileInstance });
             }
         };
+        xhr.ontimeout = xhr.onerror;
 
         // add headers
         let headers = option.headers || {};
@@ -754,7 +753,16 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
             }
         }
 
-        xhr.send(formData);
+        xhr.onloadend = () => {
+            this._pendingRequests.delete(xhr);
+        };
+        this._pendingRequests.add(xhr);
+        try {
+            xhr.send(formData);
+        } catch (error) {
+            this._pendingRequests.delete(xhr);
+            throw error;
+        }
     }
 
     handleProgress({ e, fileInstance }: { e?: ProgressEvent; fileInstance: File }): void {
@@ -1060,7 +1068,9 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
         if (onRetry && typeof onRetry === 'function') {
             onRetry(fileItem);
         }
-        this.post(fileItem);
+        if (fileItem.fileInstance) {
+            this.post(fileItem);
+        }
     }
 
     handlePreviewClick(fileItem: BaseFileItem): void {
@@ -1075,6 +1085,10 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
                     clipboardItem.getType(type).then(blob => {
                         return blob.arrayBuffer();
                     }).then((buffer) => {
+                        const { disabled, addOnPasting } = this.getProps();
+                        if (disabled || !addOnPasting || this.destroyState) {
+                            return;
+                        }
                         const format = type.split('/')[1];
                         const file = new File([buffer], `upload.${format}`, { type });
                         this.handleChange([file]);
@@ -1085,8 +1099,8 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
     }
 
     handlePasting(e: any) {
-        const { addOnPasting } = this.getProps();
-        if (!addOnPasting) {
+        const { addOnPasting, disabled } = this.getProps();
+        if (!addOnPasting || disabled || this.destroyState) {
             return;
         }
 
@@ -1157,6 +1171,14 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
                 .catch(error => {
                     this._adapter.notifyPastingError(error);
                 });
+        }
+    }
+
+    syncPastingHandler(): void {
+        this.unbindPastingHandler();
+        const { addOnPasting, disabled } = this.getProps();
+        if (addOnPasting && !disabled) {
+            this.bindPastingHandler();
         }
     }
 

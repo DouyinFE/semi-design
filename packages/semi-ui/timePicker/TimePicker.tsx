@@ -6,6 +6,7 @@ import { noop, get } from 'lodash';
 import ConfigContext from '../configProvider/context';
 import BaseComponent, { ValidateStatus } from '../_base/baseComponent';
 import { strings, cssClasses } from '@douyinfe/semi-foundation/timePicker/constants';
+import { BASE_CLASS_PREFIX } from '@douyinfe/semi-foundation/base/constants';
 import type { PanelType } from '@douyinfe/semi-foundation/timePicker/constants';
 import Popover, { PopoverProps } from '../popover';
 import { numbers as popoverNumbers } from '@douyinfe/semi-foundation/popover/constants';
@@ -195,7 +196,6 @@ export default class TimePicker extends BaseComponent<TimePickerProps, TimePicke
         zIndex: popoverNumbers.DEFAULT_Z_INDEX,
         rangeSeparator: strings.DEFAULT_RANGE_SEPARATOR,
         onOpenChange: noop,
-        clearText: 'clear',
         prefixCls: cssClasses.PREFIX,
         inputReadOnly: false,
         style: {},
@@ -248,6 +248,10 @@ export default class TimePicker extends BaseComponent<TimePickerProps, TimePicke
         };
 
         this.foundation = new TimePickerFoundation(this.adapter);
+        this.state = {
+            ...this.state,
+            ...this.foundation.getInitialState(),
+        };
         this.timePickerRef = React.createRef();
         this.savePanelRef = React.createRef();
         this.useCustomTrigger = typeof this.props.triggerRender === 'function';
@@ -347,10 +351,10 @@ export default class TimePicker extends BaseComponent<TimePickerProps, TimePicke
 
             panelProps.panelHeader = get(
                 panels,
-                index,
+                [index, 'panelHeader'],
                 isNullOrUndefined(panelHeader) ? get(defaultHeaderMap, index, null) : Array.isArray(panelHeader) ? panelHeader[index] : panelHeader
             );
-            panelProps.panelFooter = get(panels, index, Array.isArray(panelFooter) ? panelFooter[index] : panelFooter) as React.ReactNode;
+            panelProps.panelFooter = get(panels, [index, 'panelFooter'], Array.isArray(panelFooter) ? panelFooter[index] : panelFooter) as React.ReactNode;
         }
 
         return panelProps;
@@ -461,14 +465,24 @@ export default class TimePicker extends BaseComponent<TimePickerProps, TimePicke
         );
     }
 
+    getTriggerInput() {
+        const root = this.timePickerRef.current;
+        if (!root) {
+            return undefined;
+        }
+        // getPopupContainer can mount the popup under root, so its inputs must be skipped.
+        return Array.from(root.querySelectorAll('input')).find(input => {
+            const portal = input.closest(`.${BASE_CLASS_PREFIX}-portal`);
+            return !portal || !root.contains(portal);
+        });
+    }
+
     focus() {
-        // TODO this.picker is undefined, confirm keep this func or not
-        // this.picker.focus();
+        this.getTriggerInput()?.focus({ preventScroll: this.props.preventScroll });
     }
 
     blur() {
-        // TODO this.picker is undefined, confirm keep this func or not
-        // this.picker.blur();
+        this.getTriggerInput()?.blur();
     }
 
     /* istanbul ignore next */
@@ -521,6 +535,7 @@ export default class TimePicker extends BaseComponent<TimePickerProps, TimePicke
             motion,
             autoAdjustOverflow,
             stopPropagation,
+            disabledTime,
             ...rest
         } = this.props;
         const format = this.foundation.getDefaultFormatIfNeed();

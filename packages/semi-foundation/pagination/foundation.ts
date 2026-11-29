@@ -121,6 +121,9 @@ class PaginationFoundation<P = Record<string, any>, S = Record<string, any>> ext
         if (size !== 'small' || !hoverShowPageSelect || disabled) {
             return;
         } else {
+            if (pageSize === null || typeof pageSize === 'undefined') {
+                pageSize = this.getState('pageSize');
+            }
             const pageNumbers = Array.from({ length: Math.ceil(total / pageSize) }, (v, i) => i + 1);
             this._adapter.updateAllPageNumbers(pageNumbers);
         }
@@ -142,6 +145,10 @@ class PaginationFoundation<P = Record<string, any>, S = Record<string, any>> ext
     }
 
     _updatePageList(pageListInfo: { currentPage: number; total: number; pageSize: number }) {
+        this._adapter.setPageList(this.getPageList(pageListInfo));
+    }
+
+    getPageList(pageListInfo: { currentPage: number; total: number; pageSize: number }): AdapterPageList {
         const { currentPage, total, pageSize } = pageListInfo;
         let pageList: PageList = [];
         let restLeftPageList: number[] = []; // pages before ...
@@ -203,9 +210,7 @@ class PaginationFoundation<P = Record<string, any>, S = Record<string, any>> ext
                     break;
             }
         }
-        this._adapter.setPageList({ pageList, restLeftPageList, restRightPageList });
-        // this._adapter.setRestLeftPageList(restLeftPageList);
-        // this._adapter.setRestRightPageList(restRightPageList);
+        return { pageList, restLeftPageList, restRightPageList };
     }
 
     changePageSize(newPageSize: number) {
@@ -242,7 +247,7 @@ class PaginationFoundation<P = Record<string, any>, S = Record<string, any>> ext
         const newPageSizeOpts = [...pageSizeOpts];
         if (newPageSizeOpts.indexOf(pageSize) === -1) {
             const firstLargerIndex = newPageSizeOpts.findIndex(el => el > pageSize);
-            newPageSizeOpts.splice(firstLargerIndex, 0, pageSize);
+            newPageSizeOpts.splice(firstLargerIndex === -1 ? newPageSizeOpts.length : firstLargerIndex, 0, pageSize);
         }
         return newPageSizeOpts;
     }
@@ -253,6 +258,9 @@ class PaginationFoundation<P = Record<string, any>, S = Record<string, any>> ext
 
 
     _handleQuickJump(quickJumpPage: string | number) {
+        if (quickJumpPage === '') {
+            return;
+        }
         let page = Number(quickJumpPage);
         const { pageSize, total } = this.getStates();
         const totalPageNum = this._getTotalPageNumber(total, pageSize);

@@ -118,6 +118,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
     private readonly modalRef: LegacyRef<ModalContent>;
     private hasBodyScrollLock = false;
     private _haveRendered: boolean;
+    private unmountToken: Record<string, never> | null = null;
 
     constructor(props: ModalReactProps) {
         super(props);
@@ -170,7 +171,17 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                 return this.props.onOk(e);
             },
             notifyClose: () => {
-                this.props.afterClose();
+                const token = this.unmountToken;
+                if (token) {
+                    // A StrictMode remount must cancel the simulated close notification.
+                    Promise.resolve().then(() => {
+                        if (this.unmountToken === token) {
+                            this.props.afterClose();
+                        }
+                    });
+                } else {
+                    this.props.afterClose();
+                }
             },
             toggleDisplayNone: (displayNone: boolean, callback?: (hidden: boolean) => void) => {
                 if (displayNone !== this.state.displayNone) {
@@ -236,7 +247,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
     };
 
     componentDidMount() {
-
+        this.unmountToken = null;
         if (this.props.visible) {
             this.foundation.beforeShow();
         }
@@ -254,6 +265,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
     }
 
     componentWillUnmount() {
+        this.unmountToken = {};
         if (this.props.visible) {
             this.foundation.destroy();
         } else {
@@ -290,7 +302,6 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
             } else {
                 return (
                     <Button
-                        aria-label="cancel"
                         onClick={this.handleCancel}
                         loading={cancelLoading === undefined ? this.state.onCancelReturnPromiseStatus === "pending" : cancelLoading}
                         type="tertiary"
@@ -317,7 +328,6 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                     })}>
                         {getCancelButton(locale)}
                         <Button
-                            aria-label="confirm"
                             type={okType}
                             theme="solid"
                             block={footerFill}
@@ -407,7 +417,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                                         contentExtraProps={animationEventsNeedBind}
                                         maskExtraProps={maskAnimationEventsNeedBind}
                                         isFullScreen={this.state.isFullScreen}
-                                        contentClassName={`${animationClassName} ${modalContentClass}`}
+                                        contentClassName={cls(animationClassName, modalContentClass)}
                                         maskClassName={maskAnimationClassName}
                                         className={classList}
                                         getPopupContainer={getPopupContainer}

@@ -12,6 +12,7 @@ import { cssClasses } from '@douyinfe/semi-foundation/markdownRender/constants';
 import * as SemiMarkdownComponents from "./components";
 import cls from "classnames";
 import PropTypes from 'prop-types';
+import { isEqual } from 'lodash';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
 export interface MarkdownRenderProps extends MarkdownRenderBaseProps{
     style?: CSSProperties;
@@ -25,6 +26,7 @@ export interface MarkdownRenderState extends MarkdownRenderBaseState{
 class MarkdownRender extends BaseComponent<MarkdownRenderProps, MarkdownRenderState> {
 
     foundation = new MarkdownRenderFoundation(this.adapter)
+    evaluationVersion = 0;
 
     constructor(props: MarkdownRenderProps) {
         super(props);
@@ -51,16 +53,35 @@ class MarkdownRender extends BaseComponent<MarkdownRenderProps, MarkdownRenderSt
     })
     
     componentDidMount(): void {
-        (async () => {
-            this.setState({ MDXContentComponent: await this.foundation.evaluate(this.props.raw) });
-        })();
+        this.evaluateContent();
     }
 
     componentDidUpdate(prevProps: Readonly<MarkdownRenderProps>, prevState: Readonly<MarkdownRenderState>, snapshot?: any) {
-        if (prevProps.raw !== this.props.raw) {
-            (async () => {
-                this.setState({ MDXContentComponent: await this.foundation.evaluate(this.props.raw) });
-            })();
+        if (prevProps.raw !== this.props.raw ||
+            prevProps.format !== this.props.format ||
+            prevProps.remarkGfm !== this.props.remarkGfm ||
+            !isEqual(prevProps.remarkPlugins, this.props.remarkPlugins) ||
+            !isEqual(prevProps.rehypePlugins, this.props.rehypePlugins)) {
+            this.evaluateContent();
+        }
+    }
+
+    componentWillUnmount(): void {
+        this.evaluationVersion++;
+        super.componentWillUnmount();
+    }
+
+    async evaluateContent() {
+        const version = ++this.evaluationVersion;
+        try {
+            const MDXContentComponent = await this.foundation.evaluate(this.props.raw);
+            if (version === this.evaluationVersion) {
+                this.setState({ MDXContentComponent });
+            }
+        } catch (error) {
+            if (version === this.evaluationVersion) {
+                console.error('[Semi MarkdownRender] Failed to compile raw content.', error);
+            }
         }
     }
 
@@ -73,8 +94,10 @@ class MarkdownRender extends BaseComponent<MarkdownRenderProps, MarkdownRenderSt
 
     render() {
         const ComponentConstructor = this.state.MDXContentComponent;
+        // before evaluation finishes the state holds the 'div' placeholder, which must not receive components
+        const components = typeof ComponentConstructor === 'string' ? undefined : { ...SemiMarkdownComponents, ...this.props.components };
         return <div className={cls(cssClasses.PREFIX, this.props.className)} style={this.props.style} {...this.getDataAttr()}>
-            <ComponentConstructor components={{ ...SemiMarkdownComponents, ...this.props.components }} />
+            <ComponentConstructor components={components} />
         </div>;
     }
 

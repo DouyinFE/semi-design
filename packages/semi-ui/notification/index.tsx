@@ -66,8 +66,12 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
     static defaultProps = {};
     static useNotification: typeof useNotification;
     private static wrapperId: string;
+    private static wrapper: HTMLDivElement | null = null;
+    private static pendingNotices = new Map<string, NoticeProps>();
     private noticeStorage: NoticeInstance[];
+    private appliedUpdates = new WeakSet<NoticeInstance>();
     private removeItemStorage: NoticeInstance[];
+    private leaveFallbackTimers: Map<NoticeInstance, ReturnType<typeof setTimeout>> = new Map();
 
 
     constructor(props: NotificationListProps) {
@@ -85,14 +89,36 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
 
     context: ContextValue;
 
+    componentWillUnmount(): void {
+        super.componentWillUnmount();
+        this.leaveFallbackTimers.forEach(timer => clearTimeout(timer));
+        this.leaveFallbackTimers.clear();
+    }
+
+    releaseRemovedNotice = (notice: NoticeInstance) => {
+        clearTimeout(this.leaveFallbackTimers.get(notice));
+        this.leaveFallbackTimers.delete(notice);
+        this.removeItemStorage = this.removeItemStorage.filter(item => item !== notice);
+        this.setState({ removedItems: this.removeItemStorage });
+    };
+
+    // animationend never fires when the hide animation is disabled by CSS (animation: none, reduced motion),
+    // so release the notice after the hide duration (animation.scss, 300ms) with a small margin.
+    scheduleRemovedNoticeRelease = (notice: NoticeInstance) => {
+        if (!this.leaveFallbackTimers.has(notice)) {
+            this.leaveFallbackTimers.set(notice, setTimeout(() => this.releaseRemovedNotice(notice), 350));
+        }
+    };
+
     get adapter(): NotificationListAdapter {
         return {
             ...super.adapter,
             updateNotices: (notices: NoticeInstance[], removedItems: NoticeInstance[] = [], updatedItems: NoticeInstance[] = []) => {
                 this.noticeStorage = [...notices];
-                this.removeItemStorage = [...removedItems];
+                this.removeItemStorage = Array.from(new Set([...this.removeItemStorage, ...removedItems]))
+                    .filter(item => !notices.some(notice => notice.id === item.id));
                 // setState is async sometimes and react often merges state, so use "this" , make sure other code always get right data.
-                this.setState({ notices, removedItems, updatedItems });
+                this.setState({ notices, removedItems: this.removeItemStorage, updatedItems });
             },
             getNotices: () => this.noticeStorage,
         };
@@ -106,6 +132,10 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
         notice = { ...defaultConfig, ...globalConfig, ...notice };
         const id = notice.id ?? getUuid('notification');
         if (!ref) {
+            this.pendingNotices.set(id, { ...this.pendingNotices.get(id), ...notice, id });
+            if (this.wrapper) {
+                return id;
+            }
             const { getPopupContainer } = notice;
             const div = document.createElement('div');
             if (!this.wrapperId) {
@@ -120,11 +150,13 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
             } else {
                 document.body.appendChild(div);
             }
+            this.wrapper = div;
             reactRender(React.createElement(NotificationList, {
                 ref: (instance: NotificationList) => {
-                    if (instance) {
+                    if (instance && this.wrapper === div) {
                         ref = instance;
-                        instance.add({ ...notice, id });
+                        this.pendingNotices.forEach(notice => instance.add(notice));
+                        this.pendingNotices.clear();
                     }
                 }
             }), div);
@@ -140,6 +172,7 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
     }
 
     static removeNotice(id: string) {
+        this.pendingNotices.delete(id);
         if (ref) {
             ref.remove(id);
         }
@@ -182,15 +215,17 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
     }
 
     static destroyAll() {
-        if (ref) {
+        if (this.wrapper) {
             const instance = ref;
-            const wrapper = document.querySelector(`#${this.wrapperId}`);
+            const wrapper = this.wrapper;
             wrapper?.removeAttribute('id');
             ref = null;
+            this.wrapper = null;
+            this.pendingNotices.clear();
             this.wrapperId = null;
 
             Promise.resolve().then(() => {
-                instance.destroyAll();
+                instance?.destroyAll();
                 if (wrapper) {
                     reactUnmount(wrapper);
                     wrapper.parentNode?.removeChild(wrapper);
@@ -250,12 +285,25 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
                         const isRemoved = removedItems.find(removedItem => removedItem.id === notice.id) !== undefined;
                         return <CSSAnimation key={notice.id}
                             animationState={isRemoved ? "leave" : "enter"}
+                            motion={notice.motion}
+                            onAnimationStart={() => {
+                                if (isRemoved) {
+                                    this.scheduleRemovedNoticeRelease(notice);
+                                }
+                            }}
+                            onAnimationEnd={() => {
+                                if (isRemoved) {
+                                    this.releaseRemovedNotice(notice);
+                                }
+                            }}
                             startClassName={`${cssClasses.NOTICE}-animation-${isRemoved ? "hide" : "show"}_${position}`}>
                             {({ animationClassName, animationEventsNeedBind, isAnimating }) => {
                                 return isRemoved && !isAnimating ? null : <Notice
                                     {...notice}
                                     ref={(notice)=>{
-                                        if (notice && updatedItems.some(item=>item.id===notice.props.id)) {
+                                        const update = notice && updatedItems.find(item => item.id === notice.props.id);
+                                        if (update && !this.appliedUpdates.has(update)) {
+                                            this.appliedUpdates.add(update);
                                             notice.foundation.restartCloseTimer();
                                         }
                                     }}
@@ -265,6 +313,7 @@ class NotificationList extends BaseComponent<NotificationListProps, Notification
                                     })}
                                     {...animationEventsNeedBind}
                                     style={{ ...notice.style }}
+                                    isClosing={isRemoved}
                                     close={this.remove}
                                 />;
                             }}
