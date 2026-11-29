@@ -1,8 +1,11 @@
-import React, { ReactNode, MouseEvent, forwardRef, LegacyRef, useCallback, useMemo } from 'react';
+import React, { ReactNode, MouseEvent, forwardRef, LegacyRef, useCallback, useMemo, useContext } from 'react';
 import cls from 'classnames';
 import { cssClasses } from '@douyinfe/semi-foundation/tabs/constants';
 import { IconClose } from '@douyinfe/semi-icons';
 import { TabType, TabSize, TabPosition } from './interface';
+import TabsContext from './tabs-context';
+import LocaleConsumer from '../locale/localeConsumer';
+import { Locale } from '../locale/interface';
 
 export interface TabItemProps {
     tab?: ReactNode;
@@ -20,6 +23,7 @@ export interface TabItemProps {
 }
 
 const TabItem = (props: TabItemProps, ref: LegacyRef<HTMLDivElement>) => {
+    const { tabsId, keepDOM, isTabList } = useContext(TabsContext);
     const { 
         tab, 
         size, 
@@ -38,12 +42,16 @@ const TabItem = (props: TabItemProps, ref: LegacyRef<HTMLDivElement>) => {
 
     const closableIcon = useMemo(() => {
         return closable ?
-            <IconClose 
-                aria-label="Close" 
-                role="button" 
-                className={`${cssClasses.TABS_TAB}-icon-close`} 
-                onClick={(e: MouseEvent<HTMLSpanElement>) => deleteTabItem(itemKey, e)} 
-            /> : null;
+            <LocaleConsumer<Locale['Tabs']> componentName="Tabs">
+                {(locale) => (
+                    <IconClose
+                        aria-label={locale.close}
+                        role="button"
+                        className={`${cssClasses.TABS_TAB}-icon-close`}
+                        onClick={(e: MouseEvent<HTMLSpanElement>) => deleteTabItem(itemKey, e)}
+                    />
+                )}
+            </LocaleConsumer> : null;
     }, [type, closable, deleteTabItem, itemKey]);
 
     const renderIcon = useCallback(
@@ -85,9 +93,9 @@ const TabItem = (props: TabItemProps, ref: LegacyRef<HTMLDivElement>) => {
     return (
         <div
             role="tab"
-            id={`semiTab${itemKey}`}
+            id={tabsId ? `${tabsId}-tab-${itemKey}` : undefined}
             data-tabkey={`semiTab${itemKey}`}
-            aria-controls={`semiTabPanel${itemKey}`}
+            aria-controls={tabsId && (selected || keepDOM && !isTabList) ? `${tabsId}-panel-${itemKey}` : undefined}
             aria-disabled={disabled ? 'true' : 'false'}
             aria-selected={selected ? 'true' : 'false'}
             tabIndex={selected ? 0 : -1}
