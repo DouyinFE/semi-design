@@ -102,7 +102,7 @@ export default class Feedback extends BaseComponent<FeedbackProps, FeedbackState
             notifyOk: (e: React.MouseEvent) => {
                 return this.props.onOk(e);
             },
-            notifyTextAreaChange: (value: string, e: React.MouseEvent<HTMLTextAreaElement>) => {
+            notifyTextAreaChange: (value: string, e: React.ChangeEvent<HTMLTextAreaElement> | React.MouseEvent<HTMLDivElement>) => {
                 const { textAreaProps = {} } = this.props;
                 const { onChange } = textAreaProps;
                 onChange?.(value, e);
@@ -119,35 +119,43 @@ export default class Feedback extends BaseComponent<FeedbackProps, FeedbackState
         };
     }
 
-    textNode = () => {
+    textNode = (locale: Locale['Feedback']) => {
         const { textAreaProps } = this.props;
         return <TextArea
             onChange={this.foundation.handleTextChange}
-            placeholder='Provider additional feedback'
-            {...textAreaProps}
+            placeholder={locale.placeholder}
+            {...omit(textAreaProps, 'onChange')}
         />;
     }
 
-    emojiNode = () => {
+    emojiNode = (locale: Locale['Feedback']) => {
         const { value } = this.state;
         const { textAreaProps } = this.props;
         const { emoji } = (value ?? {}) as EmojiResult;
         return <>
             <div className={`${prefixCls}-emoji-container`}>
                 {Object.values(Emoji).map(item => (
-                    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
                     <span
                         key={item} 
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={item === emoji}
                         className={cls(`${prefixCls}-emoji-item`, { [`${prefixCls}-emoji-item-selected`]: item === emoji })}
                         data-value={item} 
                         onClick={this.foundation.handleEmojiClick}
+                        onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                this.foundation.handleEmojiClick(e);
+                            }
+                        }}
                     >{item}</span>
                 ))}
             </div>
             {emoji === Emoji.bad && <TextArea
                 onChange={this.foundation.handleEmojiReasonChange}
-                placeholder='Provider additional feedback(optional)'
-                {...textAreaProps}
+                placeholder={locale.optionalPlaceholder}
+                {...omit(textAreaProps, 'onChange')}
             />}
         </>;
     }
@@ -174,7 +182,7 @@ export default class Feedback extends BaseComponent<FeedbackProps, FeedbackState
         </div>;
     }
     
-    getRealChildren = () => {
+    getRealChildren = (locale: Locale['Feedback']) => {
         const { type, renderContent, children } = this.props;
         let result = null;
         switch (type) {
@@ -182,10 +190,10 @@ export default class Feedback extends BaseComponent<FeedbackProps, FeedbackState
                 result = children;
                 break;
             case 'text': 
-                result = this.textNode();
+                result = this.textNode(locale);
                 break;
             case 'emoji':
-                result = this.emojiNode();
+                result = this.emojiNode(locale);
                 break;
             case 'radio':
                 result = this.radioNode();
@@ -236,21 +244,20 @@ export default class Feedback extends BaseComponent<FeedbackProps, FeedbackState
     render(): JSX.Element {
         const { className, children, type, mode, ...rest } = this.props;
         const restProps = this.foundation.getRestProps();
-        const realChildren = this.getRealChildren();
         const disabledOkButton = this.disableSubmitButton();
-        const realCls = cls(prefixCls, {
-            [`${prefixCls}-${type}`]: type,
-            className: className
+        const realCls = cls(prefixCls, className, {
+            [`${prefixCls}-${type}`]: type
         });
 
         return (<LocaleConsumer componentName="Feedback">
             {(locale: Locale['Feedback'], localeCode: Locale['code']) => {
+                const realChildren = this.getRealChildren(locale);
                 return (mode === 'modal' ? (<Modal
-                    okButtonProps={{ disabled: disabledOkButton }}
                     okText={locale.submit}
                     cancelText={locale.cancel}
                     className={realCls}
                     {...restProps}
+                    okButtonProps={{ disabled: disabledOkButton, ...this.props.okButtonProps }}
                     onOk={this.foundation.handleModalOk}
                     onCancel={this.foundation.handleModalCancel}
                 >
@@ -265,6 +272,12 @@ export default class Feedback extends BaseComponent<FeedbackProps, FeedbackState
                     footer={this.renderFooter(locale)}
                     onCancel={this.foundation.handleCancel}
                     {...(restProps as SideSheetReactProps)}
+                    afterVisibleChange={visible => {
+                        (this.props as FeedbackSideSheetProps).afterVisibleChange?.(visible);
+                        if (!visible) {
+                            this.props.afterClose();
+                        }
+                    }}
                 >
                     {realChildren}
                 </SideSheet>)

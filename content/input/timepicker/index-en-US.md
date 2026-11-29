@@ -309,7 +309,7 @@ function Demo(props = {}) {
 | borderless        | borderless mode  >=2.33.0                                                                                                                                                                                                                     | boolean                         |           |
 | className | Outer style name                                                                                                                                                                                                                              | string |  |
 | clearIcon | Can be used to customize the clear button, valid when showClear is true                                                                                                                                                                       | ReactNode |  |  **2.25.0**|
-| clearText | Clear button prompt copy                                                                                                                                                                                                                      | string | Clear |
+| clearText | Clear button prompt copy                                                                                                                                                                                                                      | string | - |
 | defaultOpen | Whether the panel is open by default                                                                                                                                                                                                          | boolean |  |  |
 | defaultValue | Default time                                                                                                                                                                                                                                  | Date\|timeStamp\|string (array when type = "timeRange") |  |
 | disabled | Disable all operations                                                                                                                                                                                                                        | boolean | false |
@@ -358,6 +358,8 @@ Some internal methods provided by TimePicker can be accessed through ref:
 | ------- | ------------- |
 | blur()  | Remove focus  |
 | focus() | Get the focus |
+
+`blur` and `focus` act on the input inside the trigger. When a custom `triggerRender` has no input, they do nothing.
 
 ## Content Guidelines
 - The time selector includes at least hours and minutes, such as: 11:30, which can be adapted to 12-hour or 24-hour format during localization

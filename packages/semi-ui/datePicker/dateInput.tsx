@@ -424,6 +424,7 @@ export default class DateInput extends BaseComponent<DateInputProps, {}> {
             insetInputValue,
             defaultPickerValue,
             showClearIgnoreDisabled,
+            format,
             ...rest
         } = this.props;
         const dateIcon = <IconCalendar aria-hidden />;
@@ -452,7 +453,8 @@ export default class DateInput extends BaseComponent<DateInputProps, {}> {
                 ref={inputRef}
                 insetLabel={insetLabel}
                 disabled={disabled}
-                showClearIgnoreDisabled={showClearIgnoreDisabled}
+                // inputReadOnly only blocks typing, the picker's clear button stays available
+                showClearIgnoreDisabled={showClearIgnoreDisabled || (Boolean(inputReadOnly) && !disabled)}
                 readonly={inputReadOnly}
                 className={inputCls}
                 style={inputStyle}

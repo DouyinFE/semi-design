@@ -14,6 +14,8 @@ import ModalContentFoundation, {
 import { get, isFunction, noop } from 'lodash';
 import { IconClose } from '@douyinfe/semi-icons';
 import FocusTrapHandle from "@douyinfe/semi-foundation/utils/FocusHandle";
+import LocaleConsumer from '../locale/localeConsumer';
+import { Locale } from '../locale/interface';
 
 let uuid = 0;
 
@@ -174,16 +176,19 @@ export default class ModalContent extends BaseComponent<ModalContentReactProps, 
         if (closable) {
             const iconType = closeIcon || <IconClose x-semi-prop="closeIcon"/>;
             closer = (
-                <Button
-                    aria-label="close"
-                    className={`${cssClasses.DIALOG}-close`}
-                    key="close-btn"
-                    onClick={this.close}
-                    type="tertiary"
-                    icon={iconType}
-                    theme="borderless"
-                    size="small"
-                />
+                <LocaleConsumer<Locale['Modal']> componentName="Modal" key="close-btn">
+                    {(locale) => (
+                        <Button
+                            aria-label={locale.close}
+                            className={`${cssClasses.DIALOG}-close`}
+                            onClick={this.close}
+                            type="tertiary"
+                            icon={iconType}
+                            theme="borderless"
+                            size="small"
+                        />
+                    )}
+                </LocaleConsumer>
             );
         }
         return closer;
@@ -209,7 +214,7 @@ export default class ModalContent extends BaseComponent<ModalContentReactProps, 
                     <Typography.Title
                         heading={5}
                         className={`${cssClasses.DIALOG}-title`}
-                        id={`${cssClasses.DIALOG}-title`}
+                        id={`${this.dialogId}-title`}
                         x-semi-prop="title"
                     >
                         {title}
@@ -232,13 +237,13 @@ export default class ModalContent extends BaseComponent<ModalContentReactProps, 
         const icon = this.renderIcon();
         const hasHeader = title !== null && title !== undefined || 'header' in this.props;
         return hasHeader ? (
-            <div className={bodyCls} id={`${cssClasses.DIALOG}-body`} style={bodyStyle} x-semi-prop="children">
+            <div className={bodyCls} id={`${this.dialogId}-body`} style={bodyStyle} x-semi-prop="children">
                 {children}
             </div>
         ) : (
             <div className={`${cssClasses.DIALOG}-body-wrapper`}>
                 {icon}
-                <div className={bodyCls} style={bodyStyle} x-semi-prop="children">
+                <div className={bodyCls} id={`${this.dialogId}-body`} style={bodyStyle} x-semi-prop="children">
                     {children}
                 </div>
                 {closer}
@@ -276,8 +281,8 @@ export default class ModalContent extends BaseComponent<ModalContentReactProps, 
             role="dialog"
             ref={this.modalDialogRef}
             aria-modal="true"
-            aria-labelledby={`${cssClasses.DIALOG}-title`}
-            aria-describedby={`${cssClasses.DIALOG}-body`}
+            aria-labelledby={!('header' in props) && props.title !== null && props.title !== undefined ? `${this.dialogId}-title` : undefined}
+            aria-describedby={`${this.dialogId}-body`}
             {...props.contentExtraProps}
             onAnimationEnd={event => {
                 props.onAnimationEnd?.(event);
