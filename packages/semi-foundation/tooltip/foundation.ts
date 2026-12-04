@@ -1178,6 +1178,31 @@ export default class Tooltip<P = Record<string, any>, S = Record<string, any>> e
                     break;
             }
 
+            if (!position.includes('Over')) {
+                const spacingX = typeof raw_spacing === 'number' ? raw_spacing : raw_spacing.x;
+                const spacingY = typeof raw_spacing === 'number' ? raw_spacing : raw_spacing.y;
+                const leftSpace = Math.min(clientLeft - marginLeft, clientLeftInContainer - marginLeft);
+                const rightSpace = Math.min(restClientRight - marginRight, restClientRightInContainer - marginRight);
+                const topSpace = Math.min(clientTop - marginTop, clientTopInContainer - marginTop);
+                const bottomSpace = Math.min(restClientBottom - marginBottom, restClientBottomInContainer - marginBottom);
+                const isVerticalPosition = position.startsWith('top') || position.startsWith('bottom');
+                const isHorizontalPosition = position.startsWith('left') || position.startsWith('right');
+
+                if (isVerticalPosition && isViewYOverFlow && isContainerYOverFlow) {
+                    const leftFits = leftSpace >= wrapperRect.width + spacingX;
+                    const rightFits = rightSpace >= wrapperRect.width + spacingX;
+                    if (leftFits || rightFits) {
+                        position = leftFits && (!rightFits || leftSpace > rightSpace) ? 'left' : 'right';
+                    }
+                } else if (isHorizontalPosition && isViewXOverFlow && isContainerXOverFlow) {
+                    const topFits = topSpace >= wrapperRect.height + spacingY;
+                    const bottomFits = bottomSpace >= wrapperRect.height + spacingY;
+                    if (topFits || bottomFits) {
+                        position = topFits && (!bottomFits || topSpace > bottomSpace) ? 'top' : 'bottom';
+                    }
+                }
+            }
+
             // 判断溢出 Judgment overflow
             // 上下方向 top and bottom
             if (this.isTB(position)) {

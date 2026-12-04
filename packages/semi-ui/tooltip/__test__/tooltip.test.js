@@ -6,6 +6,7 @@ import Button from '../../button';
 import Select from '../../select';
 import { BASE_CLASS_PREFIX } from '../../../semi-foundation/base/constants';
 import { strings } from '../../../semi-foundation/tooltip/constants';
+import TooltipFoundation from '../../../semi-foundation/tooltip/foundation';
 
 import { genAfterEach, genBeforeEach, mount, sleep } from '../../_test_/utils';
 
@@ -483,6 +484,55 @@ describe(`Tooltip`, () => {
       Object.defineProperty(global.HTMLElement.prototype, 'offsetWidth', offsetWidthDesc);
       Object.defineProperty(global.HTMLElement.prototype, 'offsetHeight', offsetHeightDesc);
     }
+  });
+
+  describe(`cross-axis fallback`, () => {
+    const containerRect = {
+      left: 0,
+      top: 0,
+      right: 1200,
+      bottom: 635,
+      width: 1200,
+      height: 635,
+    };
+    const props = { margin: 0, spacing: 8 };
+    const foundation = new TooltipFoundation({
+      getProp: key => props[key],
+      getProps: () => props,
+    });
+
+    beforeEach(() => {
+      sinon.stub(window, 'innerWidth').value(1200);
+      sinon.stub(window, 'innerHeight').value(635);
+    });
+
+    afterEach(() => {
+      sinon.restore();
+    });
+
+    it(`falls back to the side when neither top nor bottom can fit`, () => {
+      const result = foundation.adjustPosIfNeed(
+        'bottomLeft',
+        {},
+        { left: 360, top: 290, right: 440, bottom: 326, width: 80, height: 36 },
+        { left: 0, top: 0, right: 320, bottom: 342, width: 320, height: 342 },
+        containerRect
+      );
+
+      expect(result.position).toBe('right');
+    });
+
+    it(`falls back vertically when neither left nor right can fit`, () => {
+      const result = foundation.adjustPosIfNeed(
+        'left',
+        {},
+        { left: 360, top: 290, right: 440, bottom: 326, width: 80, height: 36 },
+        { left: 0, top: 0, right: 800, bottom: 120, width: 800, height: 120 },
+        containerRect
+      );
+
+      expect(result.position).toBe('bottom');
+    });
   });
 });
 
