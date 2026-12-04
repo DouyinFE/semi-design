@@ -182,6 +182,8 @@ IconEyeClosedStroked
 IconEyeOpened
 IconEyeOpenedStroked
 IconEyedropper
+IconEqual
+IconEqualStroked
 IconFacebook
 IconFaceuLogo
 IconFastForward

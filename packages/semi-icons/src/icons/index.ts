@@ -187,6 +187,8 @@ export { default as IconEyeClosedStroked } from './IconEyeClosedStroked';
 export { default as IconEyeOpened } from './IconEyeOpened';
 export { default as IconEyeOpenedStroked } from './IconEyeOpenedStroked';
 export { default as IconEyedropper } from './IconEyedropper';
+export { default as IconEqual } from './IconEqual';
+export { default as IconEqualStroked } from './IconEqualStroked';
 export { default as IconFacebook } from './IconFacebook';
 export { default as IconFaceuLogo } from './IconFaceuLogo';
 export { default as IconFastForward } from './IconFastForward';
