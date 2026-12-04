@@ -182,6 +182,8 @@ IconEyeClosedStroked
 IconEyeOpened
 IconEyeOpenedStroked
 IconEyedropper
+IconEqual
+IconEqualStroked
 IconFacebook
 IconFaceuLogo
 IconFastForward
@@ -238,6 +240,8 @@ IconH7
 IconH8
 IconH9
 IconHandle
+IconHardDrive
+IconHardDriveStroked
 IconHash
 IconHeartStroked
 IconHelm
