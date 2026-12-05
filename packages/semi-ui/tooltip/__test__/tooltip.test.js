@@ -494,6 +494,8 @@ describe(`Tooltip`, () => {
       bottom: 635,
       width: 1200,
       height: 635,
+      scrollLeft: 0,
+      scrollTop: 0,
     };
     const props = { margin: 0, spacing: 8 };
     const foundation = new TooltipFoundation({
@@ -532,6 +534,74 @@ describe(`Tooltip`, () => {
       );
 
       expect(result.position).toBe('bottom');
+    });
+
+    it(`uses combined viewport and container bounds for fallback`, () => {
+      const tallContainerRect = {
+        ...containerRect,
+        bottom: 2000,
+        height: 2000,
+      };
+      const result = foundation.adjustPosIfNeed(
+        'bottomLeft',
+        {},
+        { left: 360, top: 290, right: 440, bottom: 326, width: 80, height: 36 },
+        { left: 0, top: 0, right: 320, bottom: 342, width: 320, height: 342 },
+        tallContainerRect
+      );
+
+      expect(result.position).toBe('right');
+    });
+
+    it(`keeps the resolved placement within bounds with unequal spacing`, () => {
+      const triggerRect = {
+        left: 360,
+        top: 290,
+        right: 440,
+        bottom: 326,
+        width: 80,
+        height: 36,
+      };
+      const wrapperRect = {
+        left: 0,
+        top: 0,
+        right: 320,
+        bottom: 342,
+        width: 320,
+        height: 342,
+      };
+      const spacing = { x: 8, y: 200 };
+      const calcFoundation = new TooltipFoundation({
+        getProp: key => ({
+          position: 'bottomLeft',
+          autoAdjustOverflow: true,
+          spacing,
+          transformFromCenter: true,
+          showArrow: false,
+        })[key],
+        getProps: () => ({
+          margin: 0,
+          spacing,
+          arrowPointAtCenter: false,
+          showArrow: false,
+          arrowBounding: { width: 24, height: 7, offsetY: 0 },
+        }),
+        getTriggerBounding: () => triggerRect,
+        getWrapperBounding: () => wrapperRect,
+        getPopupContainerRect: () => containerRect,
+        getContainer: () => ({ clientWidth: 320, clientHeight: 342 }),
+        containerIsBody: () => false,
+        containerIsRelativeOrAbsolute: () => false,
+      });
+
+      const style = calcFoundation.calcPosition();
+      const popupLeft = style.left + (style.translateX ?? 0) * wrapperRect.width;
+      const popupTop = style.top + (style.translateY ?? 0) * wrapperRect.height;
+
+      expect(popupLeft).toBeGreaterThanOrEqual(containerRect.left);
+      expect(popupTop).toBeGreaterThanOrEqual(containerRect.top);
+      expect(popupLeft + wrapperRect.width).toBeLessThanOrEqual(containerRect.right);
+      expect(popupTop + wrapperRect.height).toBeLessThanOrEqual(containerRect.bottom);
     });
   });
 });

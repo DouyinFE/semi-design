@@ -57,7 +57,7 @@ export interface PopoverProps extends BaseProps {
      * When set to false, the popover will not show when triggered
      * @default true
      */
-    condition?: boolean;
+    condition?: boolean
 }
 
 export interface PopoverState {
@@ -172,14 +172,12 @@ class Popover extends React.PureComponent<PopoverProps, PopoverState> {
         } = this.props;
         let { spacing } = this.props;
 
-        const arrowProps = {
-            position,
-            className: '',
-            popStyle: style,
-            arrowStyle,
-        };
-
-        const arrow = showArrow ? <Arrow {...arrowProps} /> : false;
+        const renderArrow = showArrow ? (resolvedPosition: Position) => <Arrow
+            position={resolvedPosition}
+            className=""
+            popStyle={style}
+            arrowStyle={arrowStyle}
+        /> : undefined;
 
         if (isNullOrUndefined(spacing)) {
             spacing = showArrow ? numbers.SPACING_WITH_ARROW : numbers.SPACING;
@@ -198,7 +196,8 @@ class Popover extends React.PureComponent<PopoverProps, PopoverState> {
                 content={this.renderPopCard}
                 prefixCls={prefixCls}
                 spacing={spacing}
-                showArrow={arrow}
+                showArrow={showArrow}
+                renderArrow={renderArrow}
                 arrowBounding={arrowBounding}
                 role={role}
             >
