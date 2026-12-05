@@ -73,6 +73,8 @@ export interface TooltipProps extends BaseProps {
     zIndex?: number;
     rePosKey?: string | number;
     role?: string;
+    /** @internal Render the component's own arrow with the resolved placement. */
+    renderArrow?: (placement: Position) => React.ReactNode;
     arrowBounding?: ArrowBounding;
     transformFromCenter?: boolean;
     arrowPointAtCenter?: boolean;
@@ -683,7 +685,7 @@ export default class Tooltip extends BaseComponent<TooltipProps, TooltipState> {
 
     renderIcon = () => {
         const { placement } = this.state;
-        const { showArrow, prefixCls, style } = this.props;
+        const { showArrow, renderArrow, prefixCls, style } = this.props;
         let icon = null;
         const triangleCls = classNames([`${prefixCls}-icon-arrow`]);
         const bgColor = get(style, 'backgroundColor');
@@ -692,7 +694,9 @@ export default class Tooltip extends BaseComponent<TooltipProps, TooltipState> {
             <TriangleArrowVertical /> :
             <TriangleArrow />;
         if (showArrow) {
-            if (isValidElement(showArrow)) {
+            if (renderArrow) {
+                icon = renderArrow(placement);
+            } else if (isValidElement(showArrow)) {
                 icon = showArrow;
             } else {
                 icon = React.cloneElement(iconComponent, {

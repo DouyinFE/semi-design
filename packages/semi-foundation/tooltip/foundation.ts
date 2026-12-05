@@ -1178,6 +1178,63 @@ export default class Tooltip<P = Record<string, any>, S = Record<string, any>> e
                     break;
             }
 
+            if (!position.includes('Over')) {
+                const spacingX = typeof raw_spacing === 'number' ? raw_spacing : raw_spacing.x;
+                const spacingY = typeof raw_spacing === 'number' ? raw_spacing : raw_spacing.y;
+                const leftSpace = Math.min(clientLeft - marginLeft, clientLeftInContainer - marginLeft);
+                const rightSpace = Math.min(restClientRight - marginRight, restClientRightInContainer - marginRight);
+                const topSpace = Math.min(clientTop - marginTop, clientTopInContainer - marginTop);
+                const bottomSpace = Math.min(restClientBottom - marginBottom, restClientBottomInContainer - marginBottom);
+                const isVerticalPosition = position.startsWith('top') || position.startsWith('bottom');
+                const isHorizontalPosition = position.startsWith('left') || position.startsWith('right');
+
+                if (
+                    isVerticalPosition
+                    && topSpace < wrapperRect.height + spacingY
+                    && bottomSpace < wrapperRect.height + spacingY
+                ) {
+                    const leftFits = leftSpace >= wrapperRect.width + spacingX;
+                    const rightFits = rightSpace >= wrapperRect.width + spacingX;
+                    if (leftFits || rightFits) {
+                        position = leftFits && (!rightFits || leftSpace > rightSpace) ? 'left' : 'right';
+                        const middleY = triggerRect.top + triggerRect.height / 2;
+                        const popupLeft = position === 'left'
+                            ? triggerRect.left - spacingX - wrapperRect.width
+                            : triggerRect.right + spacingX;
+                        const popupTop = middleY + spacingY - wrapperRect.height / 2;
+                        return {
+                            position,
+                            isWidthOverFlow: popupLeft < Math.max(0, containerRect.left) + marginLeft
+                                || popupLeft + wrapperRect.width > Math.min(innerWidth, containerRect.right) - marginRight,
+                            isHeightOverFlow: popupTop < Math.max(0, containerRect.top) + marginTop
+                                || popupTop + wrapperRect.height > Math.min(innerHeight, containerRect.bottom) - marginBottom,
+                        };
+                    }
+                } else if (
+                    isHorizontalPosition
+                    && leftSpace < wrapperRect.width + spacingX
+                    && rightSpace < wrapperRect.width + spacingX
+                ) {
+                    const topFits = topSpace >= wrapperRect.height + spacingY;
+                    const bottomFits = bottomSpace >= wrapperRect.height + spacingY;
+                    if (topFits || bottomFits) {
+                        position = topFits && (!bottomFits || topSpace > bottomSpace) ? 'top' : 'bottom';
+                        const middleX = triggerRect.left + triggerRect.width / 2;
+                        const popupLeft = middleX + spacingX - wrapperRect.width / 2;
+                        const popupTop = position === 'top'
+                            ? triggerRect.top - spacingY - wrapperRect.height
+                            : triggerRect.bottom + spacingY;
+                        return {
+                            position,
+                            isWidthOverFlow: popupLeft < Math.max(0, containerRect.left) + marginLeft
+                                || popupLeft + wrapperRect.width > Math.min(innerWidth, containerRect.right) - marginRight,
+                            isHeightOverFlow: popupTop < Math.max(0, containerRect.top) + marginTop
+                                || popupTop + wrapperRect.height > Math.min(innerHeight, containerRect.bottom) - marginBottom,
+                        };
+                    }
+                }
+            }
+
             // 判断溢出 Judgment overflow
             // 上下方向 top and bottom
             if (this.isTB(position)) {
