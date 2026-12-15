@@ -328,7 +328,8 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                 this.foundation.updateStates({ value: newValue, number: null });
             } else {
                 let valueStr = value;
-                if (typeof value === 'number') {
+                // As on mount, keep currency amounts numeric because doParse expects localized strings.
+                if (typeof value === 'number' && !this.foundation._isCurrency()) {
                     valueStr = this.foundation.doFormat(value);
                 }
 
