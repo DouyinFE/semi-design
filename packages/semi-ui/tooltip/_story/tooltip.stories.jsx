@@ -921,6 +921,42 @@ AutoAdjustWithSpacing.story = {
 /**
  * Chromatic UI test
  */
+export const RoundedArrow = () => {
+  const translucent = 'rgba(0, 0, 0, 0.5)';
+  const examples = [
+    { position: 'left', backgroundColor: translucent },
+    { position: 'topLeft', backgroundColor: translucent },
+    { position: 'right' },
+    { position: 'right', backgroundColor: translucent },
+  ];
+
+  return (
+    <Space vertical spacing={48} style={{ padding: '48px 120px' }}>
+      {[6, 14, 24].map(radius => (
+        <Space key={radius} spacing={140}>
+          {examples.map(({ position, backgroundColor }) => (
+            <Tooltip
+              key={`${position}-${backgroundColor}`}
+              position={position}
+              content="Single line"
+              style={{ '--semi-border-radius-medium': `${radius}px`, backgroundColor }}
+              trigger="custom"
+              visible
+              motion={false}
+            >
+              <Button>{radius}px</Button>
+            </Tooltip>
+          ))}
+        </Space>
+      ))}
+    </Space>
+  );
+};
+
+RoundedArrow.parameters = {
+  chromatic: { disableSnapshot: false, viewports: [1200] },
+};
+
 export const leftTopOverDemo = () => {
   const [visible, setVisible] = useState(true);
   const content = <div style={{ height: 200, width: 200 }}>Semi Design</div>;
