@@ -58,14 +58,15 @@ export default class TableBodyFoundation<P = Record<string, any>, S = Record<str
                     });
 
                     if (expanded) {
-                        flattenData.push(
-                            ...this.flattenData(
-                                dataSource.slice(firstIndex, lastIndex + 1),
-                                level + 1,
-                                [...parentKeys],
-                                [...childrenKeys]
-                            )
+                        const rows = this.flattenData(
+                            dataSource.slice(firstIndex, lastIndex + 1),
+                            level + 1,
+                            parentKeys,
+                            childrenKeys
                         );
+                        for (const row of rows) {
+                            flattenData.push(row);
+                        }
                     }
                 }
             });
@@ -73,33 +74,29 @@ export default class TableBodyFoundation<P = Record<string, any>, S = Record<str
             dataSource.forEach((record, index) => {
                 const recordKey = getRecordKey(record, rowKey);
                 const children = getRecordChildren(record, childrenRecordName);
-                if (level) {
-                    childrenKeys.push(recordKey);
-                }
                 const item = {
                     key: recordKey,
                     record,
                     level,
                     parentKeys: [...parentKeys],
-                    childrenKeys: [...childrenKeys],
+                    childrenKeys: level ? [...childrenKeys, recordKey] : [...childrenKeys],
                 };
                 flattenData.push(item);
 
-                const extras = [];
                 if (includes(expandedRowKeys, recordKey)) {
                     if (Array.isArray(children) && children.length) {
-                        extras.push(
-                            ...this.flattenData(children, level + 1, [...item.parentKeys], [...item.childrenKeys])
-                        );
+                        const rows = this.flattenData(children, level + 1, item.parentKeys, item.childrenKeys);
+                        for (const row of rows) {
+                            flattenData.push(row);
+                        }
                     } else if (expandedRowRender) {
-                        extras.push({
+                        flattenData.push({
                             key: genExpandedRowKey(recordKey),
                             level,
                             expandedRow: true,
                             record,
                         });
                     }
-                    flattenData.push(...extras);
                 }
             });
         }
