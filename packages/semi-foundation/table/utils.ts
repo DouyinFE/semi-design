@@ -425,7 +425,9 @@ export function getAllDisabledRowKeys({ dataSource, getCheckboxProps, childrenRe
             if (Array.isArray(children) && children.length) {
                 const keys = getAllDisabledRowKeys({ dataSource: children, getCheckboxProps, childrenRecordName, rowKey });
 
-                disabledRowKeys.push(...keys);
+                for (const key of keys) {
+                    disabledRowKeys.push(key);
+                }
             }
         }
     }
