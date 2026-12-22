@@ -24,8 +24,11 @@ const rule: Rule.RuleModule = {
     create(context) {
         return {
             ImportDeclaration: (node) => {
-                const fileName = context.getFilename();
-                const sourceCode = context.getSourceCode();
+                // `context.getFilename()` / `getSourceCode()` were removed in ESLint 10;
+                // `filename` / `sourceCode` exist since ESLint 8.40.
+                const ctx: any = context;
+                const fileName: string = ctx.filename ?? ctx.getFilename();
+                const sourceCode = ctx.sourceCode ?? ctx.getSourceCode();
                 const importName = node.source.raw;
                 const isFoundationFile = fileName.includes('semi-foundation');
                 const isUIFile = fileName.includes('semi-ui');
