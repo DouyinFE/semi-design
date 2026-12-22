@@ -145,6 +145,11 @@ class Notice extends BaseComponent<NoticeReactProps, NoticeState> {
     };
 
     close = (e: React.MouseEvent) => {
+        // The button stays clickable during the leave animation.
+        if (this.props.isClosing) {
+            e.stopPropagation();
+            return;
+        }
         this.props.onCloseClick(this.props.id);
         this.foundation.close(e);
     };

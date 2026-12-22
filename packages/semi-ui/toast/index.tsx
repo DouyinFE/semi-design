@@ -301,6 +301,10 @@ const createBaseToast = () => class ToastList extends BaseComponent<ToastListPro
         list = Array.from(new Set([...list, ...removedItems]));
         list.sort((a, b) => this.state.orderedIds.indexOf(a.id) - this.state.orderedIds.indexOf(b.id));
         const refFn: React.LegacyRef<Toast> = (toast) => {
+            // A toast removed through Toast.close stays mounted while leaving, so it must not fire close.
+            if (toast && removedItems.some(item => item.id === toast.foundation._id)) {
+                toast.foundation.markClosed();
+            }
             const update = toast && updatedItems.find(item => item.id === toast.foundation._id);
             if (update && !this.appliedUpdates.has(update)) {
                 this.appliedUpdates.add(update);
