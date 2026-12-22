@@ -1000,15 +1000,21 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
             Array.isArray(dataSource) &&
             dataSource.length
         ) {
-            // Time complexity optimization, replace the includes operation of array with has of set
-            selectedRows.push(...dataSource.filter(data => selectedRowKeysSet.has(this.getRecordKey(data))));
+            // Large selections can exceed the engine's call argument limit.
+            dataSource.forEach(data => {
+                if (selectedRowKeysSet.has(this.getRecordKey(data))) {
+                    selectedRows.push(data);
+                }
+            });
 
             if (selectedRows.length < selectedRowKeys.length) {
                 for (const item of dataSource) {
                     const children = get(item, childrenRecordName);
                     if (Array.isArray(children) && children.length) {
                         const rows = this.getSelectedRows(children, selectedRowKeys, selectedRowKeysSet);
-                        selectedRows.push(...rows);
+                        for (const row of rows) {
+                            selectedRows.push(row);
+                        }
                     }
                 }
             }
@@ -1037,7 +1043,9 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
                 if (Array.isArray(children) && children.length) {
                     const keys: BaseRowKeyType[] = this.getAllDisabledRowKeys(children, getCheckboxProps);
 
-                    disabledRowKeys.push(...keys);
+                    for (const key of keys) {
+                        disabledRowKeys.push(key);
+                    }
                 }
             }
         }
@@ -1052,12 +1060,13 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
 
         if (Array.isArray(dataSource) && dataSource.length) {
             for (const record of dataSource) {
-                const childrenRowKeys = [];
+                allRowKeys.push(this.getRecordKey(record));
                 const children = get(record, childrenRecordName);
                 if (Array.isArray(children) && children.length) {
-                    childrenRowKeys.push(...this.getAllRowKeys(children));
+                    for (const key of this.getAllRowKeys(children)) {
+                        allRowKeys.push(key);
+                    }
                 }
-                allRowKeys.push(this.getRecordKey(record), ...childrenRowKeys);
             }
         }
 
