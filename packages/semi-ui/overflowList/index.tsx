@@ -11,7 +11,6 @@ import OverflowListFoundation, { OverflowListAdapter } from '@douyinfe/semi-foun
 
 import '@douyinfe/semi-foundation/overflowList/overflowList.scss';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
-import copy from 'fast-copy';
 import { getRef } from '../_utils/reactRender';
 
 const prefixCls = cssClasses.PREFIX;
@@ -55,7 +54,7 @@ export interface OverflowListState {
     maxCount?: number;
     overflowStatus?: 'calculating' | 'overflowed' | 'normal';
     pivot?: number;
-    overflowWidth?: number
+    overflowWidth?: number;
     /**
      * Cache overflow result for scroll mode.
      * Used to keep arrow/menu state stable during items changes or before IntersectionObserver updates.
@@ -64,7 +63,7 @@ export interface OverflowListState {
     /**
      * Whether scroll overflow is recalculating (e.g. items changed and visibility not re-computed yet).
      */
-    isScrollOverflowCalculating?: boolean;
+    isScrollOverflowCalculating?: boolean
 }
 
 // reference to https://github.com/palantir/blueprint/blob/1aa71605/packages/core/src/components/overflow-list/overflowList.tsx#L34
@@ -178,8 +177,9 @@ class OverflowList extends BaseComponent<OverflowListProps, OverflowListState> {
                 }
 
                 const isCollapseFromStart = props.collapseFrom === Boundary.START;
-                const visible = isCollapseFromStart ? copy(props.items).reverse().slice(0, maxCount) : props.items.slice(0, maxCount);
-                const overflow = isCollapseFromStart ? copy(props.items).reverse().slice(maxCount) : props.items.slice(maxCount);
+                const reversedItems = isCollapseFromStart ? [...props.items].reverse() : null;
+                const visible = isCollapseFromStart ? reversedItems.slice(0, maxCount) : props.items.slice(0, maxCount);
+                const overflow = isCollapseFromStart ? reversedItems.slice(maxCount) : props.items.slice(maxCount);
                 newState.visible = visible;
                 newState.overflow = overflow;
                 newState.maxCount = maxCount;

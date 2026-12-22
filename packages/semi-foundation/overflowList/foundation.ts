@@ -1,7 +1,6 @@
 import BaseFoundation, { DefaultAdapter } from '../base/foundation';
 import { strings } from './constants';
-import { get, cloneDeep } from 'lodash';
-import copy from 'fast-copy';
+import { get } from 'lodash';
 
 const Boundary = strings.BOUNDARY_MAP;
 const OverflowDirection = strings.OVERFLOW_DIR;
@@ -89,7 +88,7 @@ class OverflowListFoundation extends BaseFoundation<OverflowListAdapter> {
     }
 
     handleIntersect(entries: Array<IntersectionObserverEntry>): void {
-        const visibleState = copy(this.getState('visibleState'));
+        const visibleState = new Map<string, boolean>(this.getState('visibleState'));
 
         const res = {};
         entries.forEach(entry => {
@@ -122,9 +121,9 @@ class OverflowListFoundation extends BaseFoundation<OverflowListAdapter> {
         this._adapter.notifyIntersect(res);
     }
 
-    getReversedItems = ()=>{
-        const { items } = this.getProps();
-        return copy(items).reverse();
+    getReversedItems = () => {
+        const { items = [] } = this.getProps();
+        return [...items].reverse();
     }
     handleCollapseOverflow() {
         const { minVisibleItems, collapseFrom } = this.getProps();
