@@ -77,6 +77,23 @@ $module-icon: #{$module}-icon-arrow;
         &-show {
             opacity: 1;
         }
+
+        // Trim the base without adding a second layer of translucent paint inside the bubble.
+        // Keep the tip outside the clipped area. For a 24px base the cross-axis radius
+        // goes from 16.5px (unclipped at the default 6px corners) to a minimum of 4.8px.
+        $arrow-radius: max(20%, 100% - #{$radius-tooltip} * 1.25);
+
+        &[x-placement="left"] > .#{$module-icon} > path,
+        &[x-placement="right"] > .#{$module-icon} > path,
+        &[x-placement$="Top"] > .#{$module-icon} > path,
+        &[x-placement$="Bottom"] > .#{$module-icon} > path {
+            clip-path: ellipse(200% $arrow-radius at calc(-100% + #{$spacing-tooltip_arrow_offset-x}) 50%);
+        }
+
+        &[x-placement$="Left"] > .#{$module-icon} > path,
+        &[x-placement$="Right"] > .#{$module-icon} > path {
+            clip-path: ellipse($arrow-radius 200% at 50% calc(-100% + #{$spacing-tooltip_arrow_offset-y}));
+        }
     }
 
     &-content {
