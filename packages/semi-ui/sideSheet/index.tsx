@@ -14,7 +14,8 @@ import SideSheetFoundation, {
 } from '@douyinfe/semi-foundation/sideSheet/sideSheetFoundation';
 import '@douyinfe/semi-foundation/sideSheet/sideSheet.scss';
 import CSSAnimation from "../_cssAnimation";
-import { getDefaultPropsFromGlobalConfig, getScrollbarWidth } from '../_utils';
+import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { acquireBodyScrollLock, releaseBodyScrollLock } from '../_utils/bodyScrollLock';
 
 const prefixCls = cssClasses.PREFIX;
 const defaultWidthList = strings.WIDTH;
@@ -91,15 +92,9 @@ export default class SideSheet extends BaseComponent<SideSheetReactProps, SideSh
         super(props);
         this.state = { displayNone: !this.props.visible };
         this.foundation = new SideSheetFoundation(this.adapter);
-        this.bodyOverflow = '';
-        this.scrollBarWidth = 0;
-        this.originBodyWidth = '100%';
     }
 
     context: ContextValue;
-    private bodyOverflow: string;
-    private scrollBarWidth: number;
-    private originBodyWidth: string;
     private hasBodyScrollLock = false;
 
     get adapter(): SideSheetAdapter {
@@ -107,20 +102,15 @@ export default class SideSheet extends BaseComponent<SideSheetReactProps, SideSh
             ...super.adapter,
             disabledBodyScroll: () => {
                 const { getPopupContainer } = this.props;
-                if (!getPopupContainer && !this.hasBodyScrollLock && document.body.style.overflow !== 'hidden') {
-                    this.bodyOverflow = document.body.style.overflow;
-                    this.originBodyWidth = document.body.style.width;
-                    this.scrollBarWidth = getScrollbarWidth();
+                if (!getPopupContainer && !this.hasBodyScrollLock) {
+                    acquireBodyScrollLock();
                     this.hasBodyScrollLock = true;
-                    document.body.style.overflow = 'hidden';
-                    document.body.style.width = `calc(${this.originBodyWidth || '100%'} - ${this.scrollBarWidth}px)`;
                 }
             },
             enabledBodyScroll: () => {
                 if (this.hasBodyScrollLock) {
-                    document.body.style.overflow = this.bodyOverflow;
-                    document.body.style.width = this.originBodyWidth;
                     this.hasBodyScrollLock = false;
+                    releaseBodyScrollLock();
                 }
             },
             notifyCancel: (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -185,7 +175,7 @@ export default class SideSheet extends BaseComponent<SideSheetReactProps, SideSh
     }
 
     componentWillUnmount() {
-        if (this.props.visible) {
+        if (this.props.visible || this.hasBodyScrollLock) {
             this.foundation.destroy();
         }
     }

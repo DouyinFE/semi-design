@@ -23,7 +23,7 @@ export interface NoticeReactProps extends NoticeProps {
     onClick?: (e: React.MouseEvent) => void;
     onAnimationEnd?: (e: React.AnimationEvent) => void;
     onAnimationStart?: (e: React.AnimationEvent) => void;
-    isClosing?: boolean;
+    isClosing?: boolean
 }
 
 const prefixCls = cssClasses.NOTICE;
@@ -88,18 +88,22 @@ class Notice extends BaseComponent<NoticeReactProps, NoticeState> {
 
     context: ContextValue;
     private titleID = getUuidShort({ prefix: `${prefixCls}-title` });
+    private _closing = false;
 
     componentDidMount() {
         super.componentDidMount();
         if (this.props.isClosing) {
+            this._closing = true;
             this.clearCloseTimer();
         }
     }
 
     componentDidUpdate(prevProps: NoticeReactProps) {
         if (this.props.isClosing && !prevProps.isClosing) {
+            this._closing = true;
             this.clearCloseTimer();
         } else if (!this.props.isClosing && prevProps.isClosing) {
+            this._closing = false;
             this.foundation.restartCloseTimer();
         }
     }
@@ -139,12 +143,18 @@ class Notice extends BaseComponent<NoticeReactProps, NoticeState> {
     };
 
     startCloseTimer = () => {
-        if (!this.props.isClosing) {
+        if (!this.props.isClosing && !this._closing) {
             this.foundation.restartCloseTimer();
         }
     };
 
     close = (e: React.MouseEvent) => {
+        // The button stays clickable during the leave animation.
+        if (this.props.isClosing || this._closing) {
+            e.stopPropagation();
+            return;
+        }
+        this._closing = true;
         this.props.onCloseClick(this.props.id);
         this.foundation.close(e);
     };
@@ -169,9 +179,7 @@ class Notice extends BaseComponent<NoticeReactProps, NoticeState> {
             style,
             ...attr
         } = this.props;
-        const { visible } = this.state;
         const wrapper = cls(prefixCls, className, {
-            [`${prefixCls}-close`]: !visible,
             [`${prefixCls}-icon-show`]: types.includes(type),
             [`${prefixCls}-${type}`]: true,
             [`${prefixCls}-${theme}`]: theme === 'light',

@@ -219,6 +219,9 @@ class AIChatInput extends BaseComponent<AIChatInputProps, AIChatInputState> {
         const { suggestions, keepSkillAfterSend, clearContentOnGenerating } = this.props;
         if (!isEqual(suggestions, prevProps.suggestions)) {
             const newVisible = (suggestions && suggestions.length > 0) ? true : false;
+            if (newVisible && this.state.activeSuggestionIndex >= suggestions.length) {
+                this.foundation.setActiveSuggestionIndex(0);
+            }
             newVisible ? this.foundation.showSuggestionPanel() :
                 this.foundation.hideSuggestionPanel();
         }
@@ -501,7 +504,7 @@ class AIChatInput extends BaseComponent<AIChatInputProps, AIChatInputState> {
     }
 
     renderLeftFooter = () => {
-        const { renderConfigureArea, round, showTemplateButton } = this.props;
+        const { renderConfigureArea, showTemplateButton } = this.props;
         const { skill = {} } = this.state;
         const { hasTemplate } = skill as Skill;
         return <LocaleConsumer componentName="AIChatInput">
@@ -509,7 +512,6 @@ class AIChatInput extends BaseComponent<AIChatInputProps, AIChatInputState> {
                 <div className={`${prefixCls}-footer-configure`}>
                     <Configure 
                         ref={this.configureRef}
-                        round={round}
                         onChange={this.foundation.onConfigureChange} 
                     >
                         {renderConfigureArea?.()}

@@ -67,12 +67,16 @@ function getScssImportPaths(components: string[]) {
         foundationPath: '@douyinfe/semi-foundation/lib/es/'
     };
     const specialCase = {
+        'AIChatInput': `${pathsObj.foundationPath}aiChatInput/aiChatInput.scss`,
+        'AIChatDialogue': `${pathsObj.foundationPath}aiChatDialogue/aiChatDialogue.scss`,
+        'BackTop': `${pathsObj.foundationPath}backtop/backtop.scss`,
+        'PinCode': `${pathsObj.foundationPath}pincode/pincode.scss`,
         'Icon': pathsObj.IconPath,
         'Base': pathsObj.basePath,
         'Portal': `${pathsObj.foundationPath}_portal/portal.scss`,
         "TextArea": `${pathsObj.foundationPath}input/textarea.scss`,
         "IconButton": `${pathsObj.foundationPath}button/iconButton.scss`,
-        "SplitButtonGroup": `${pathsObj.foundationPath}button/SplitButtonGroup.scss`,
+        "SplitButtonGroup": `${pathsObj.foundationPath}button/splitButtonGroup.scss`,
     };
     const cssPaths = ["Base", ...components].map(componentName => {
         const lowFirstLetter = componentName.slice(0, 1).toLowerCase() + componentName.slice(1);

@@ -89,6 +89,7 @@ class Checkbox extends BaseComponent<CheckboxProps, CheckboxState> {
         onMouseEnter: noop,
         onMouseLeave: noop,
         type: 'default',
+        tabIndex: -1,
     });
     static elementType: string;
 
@@ -301,7 +302,7 @@ class Checkbox extends BaseComponent<CheckboxProps, CheckboxState> {
             // label is better than span, however span is here which is to solve gitlab issue #364
             <span
                 role={role}
-                tabIndex={tabIndex}
+                tabIndex={props.disabled ? undefined : tabIndex}
                 style={style}
                 className={wrapper}
                 id={id}

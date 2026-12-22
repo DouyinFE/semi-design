@@ -8,7 +8,8 @@ import React, { CSSProperties, LegacyRef, ReactNode } from 'react';
 import BaseComponent from '../_base/baseComponent';
 import CSSAnimation from "../_cssAnimation";
 import Portal from '../_portal';
-import { getDefaultPropsFromGlobalConfig, getScrollbarWidth } from '../_utils';
+import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { acquireBodyScrollLock, releaseBodyScrollLock } from '../_utils/bodyScrollLock';
 import Button from '../button';
 import { ButtonProps } from '../button/Button';
 import { Locale } from '../locale/interface';
@@ -113,9 +114,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
     foundation: ModalFoundation;
 
     private readonly modalRef: LegacyRef<ModalContent>;
-    private bodyOverflow: string|null = null;
-    private scrollBarWidth: number;
-    private originBodyWidth: string;
+    private hasBodyScrollLock = false;
     private _haveRendered: boolean;
     private unmountToken: Record<string, never> | null = null;
 
@@ -128,9 +127,6 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
         this.foundation = new ModalFoundation(this.adapter);
         this.modalRef = React.createRef();
 
-        this.scrollBarWidth = 0;
-        this.originBodyWidth = '100%';
-
     }
 
     get adapter(): ModalAdapter {
@@ -139,18 +135,18 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
             getProps: () => this.props,
             disabledBodyScroll: () => {
                 const { getPopupContainer } = this.props;
-                this.bodyOverflow = document.body.style.overflow || '';
-                if ((!getPopupContainer || getPopupContainer() === globalThis?.document?.body) && this.bodyOverflow !== 'hidden') {
-                    document.body.style.overflow = 'hidden';
-                    document.body.style.width = `calc(${this.originBodyWidth || '100%'} - ${this.scrollBarWidth}px)`;
+                if (this.hasBodyScrollLock || (getPopupContainer && getPopupContainer() !== document.body)) {
+                    return;
                 }
+                acquireBodyScrollLock();
+                this.hasBodyScrollLock = true;
             },
             enabledBodyScroll: () => {
-                const { getPopupContainer } = this.props;
-                if ((!getPopupContainer || getPopupContainer() === globalThis?.document?.body) && this.bodyOverflow !== null && this.bodyOverflow !== 'hidden') {
-                    document.body.style.overflow = this.bodyOverflow;
-                    document.body.style.width = this.originBodyWidth;
+                if (!this.hasBodyScrollLock) {
+                    return;
                 }
+                this.hasBodyScrollLock = false;
+                releaseBodyScrollLock();
             },
             notifyCancel: (e: React.MouseEvent) => {
                 return this.props.onCancel(e);
@@ -236,8 +232,6 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
 
     componentDidMount() {
         this.unmountToken = null;
-        this.scrollBarWidth = getScrollbarWidth();
-        this.originBodyWidth = document.body.style.width;
         if (this.props.visible) {
             this.foundation.beforeShow();
         }
@@ -296,7 +290,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                         loading={cancelLoading === undefined ? this.state.onCancelReturnPromiseStatus === "pending" : cancelLoading}
                         type="tertiary"
                         block={footerFill}
-                        autoFocus={true}
+                        autoFocus={!this.state.displayNone}
                         {...this.props.cancelButtonProps}
                         style={{
                             ...footerFill ? { marginLeft: "unset" } : {},
@@ -404,6 +398,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                                 ({ animationClassName: maskAnimationClassName, animationEventsNeedBind: maskAnimationEventsNeedBind }) => {
                                     return shouldRender ? <Portal style={wrapperStyle} getPopupContainer={getPopupContainer}> <ModalContent
                                         {...restProps}
+                                        visible={!this.state.displayNone}
                                         contentExtraProps={animationEventsNeedBind}
                                         maskExtraProps={maskAnimationEventsNeedBind}
                                         isFullScreen={this.state.isFullScreen}

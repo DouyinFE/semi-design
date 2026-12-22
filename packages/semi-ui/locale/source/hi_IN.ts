@@ -33,8 +33,8 @@ const local: Locale = {
         hour: '',
         minute: '',
         second: '',
-        AM: 'सुबह',
-        PM: 'शाम/रात',
+        AM: 'पूर्वाह्न',
+        PM: 'अपराह्न',
     },
     DatePicker: {
         placeholder: {
@@ -107,8 +107,8 @@ const local: Locale = {
     Table: {
         emptyText: 'कोई परिणाम नहीं',
         pageText: '${total} में से ${currentStart} से ${currentEnd} तक दिखाया जा रहा है',
-        descend: 'नीचे जाने के लिए क्लिक करें',
-        ascend: 'ऊपर जाने के लिए क्लिक करें',
+        descend: 'अवरोही क्रम के लिए क्लिक करें',
+        ascend: 'आरोही क्रम के लिए क्लिक करें',
         cancelSort: 'सॉर्टिंग रद्द करें',
         confirmFilter: 'ठीक है',
         resetFilter: 'रीसेट',
@@ -129,15 +129,15 @@ const local: Locale = {
     },
     Calendar: {
         allDay: 'पूरे दिन',
-        AM: 'सुबह ${time} बजे',
-        PM: 'दोपहर ${time} बजे',
+        AM: 'पूर्वाह्न ${time} बजे',
+        PM: 'अपराह्न ${time} बजे',
         datestring: '',
         remaining: '${remained} अधिक',
     },
     Upload: {
         mainText: 'फ़ाइल अपलोड करने के लिए क्लिक करें या फ़ाइल को यहाँ खींचें',
         illegalTips: 'इस प्रकार की फ़ाइल समर्थित नहीं है',
-        legalTips: 'रिलीज़ करें और अपलोड करना शुरू करें',
+        legalTips: 'छोड़ें और अपलोड करना शुरू करें',
         retry: 'फिर से कोशिश करें',
         replace: 'फ़ाइल बदलें',
         clear: 'साफ करें',
@@ -157,7 +157,7 @@ const local: Locale = {
     Transfer: {
         emptyLeft: 'कोई डेटा नहीं',
         emptySearch: 'कोई खोज परिणाम नहीं',
-        emptyRight: 'कोई कॉन्टेंट नहीं, बाईं ओर से जाँचें',
+        emptyRight: 'कोई कॉन्टेंट नहीं, बाईं ओर से चुनें',
         placeholder: 'खोजें',
         clear: 'साफ करें',
         selectAll: 'सभी को चुनें',

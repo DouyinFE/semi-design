@@ -87,7 +87,10 @@ export default class AIChatInputFoundation extends BaseFoundation<AIChatInputAda
     }
     
     handleSuggestionSelect = (suggestion: Suggestion) => {
-        this._adapter.setContent(suggestion as unknown as string);
+        if (suggestion === null || suggestion === undefined) {
+            return;
+        }
+        this._adapter.setContent(typeof suggestion === 'string' ? suggestion : (suggestion.content ?? ''));
         this._adapter.focusEditor();
         this._adapter.notifySuggestClick(suggestion);
     }
@@ -188,8 +191,10 @@ export default class AIChatInputFoundation extends BaseFoundation<AIChatInputAda
                 const newSkill = skills[activeSkillIndex];
                 newSkill && this.handleSkillSelect(newSkill);
             } else if (suggestionVisible) {
-                const newSuggestion = suggestions[activeSuggestionIndex];
-                this.handleSuggestionSelect(newSuggestion);
+                const newSuggestion = suggestions?.[activeSuggestionIndex];
+                if (newSuggestion !== undefined && newSuggestion !== null) {
+                    this.handleSuggestionSelect(newSuggestion);
+                }
                 this.hideSuggestionPanel();
             }
         } else if (e.key === 'Escape') {
@@ -298,11 +303,26 @@ export default class AIChatInputFoundation extends BaseFoundation<AIChatInputAda
             return true;
         }
         const json = editor.getJSON?.();
-        const level2Content = json.content[0].content;
-        if (level2Content === undefined) {
+        if (!json || !Array.isArray(json.content)) {
             return true;
         }
-        return false;
+        const transformer = this.getProp('transformer');
+        const hasNonWhitespaceNode = (node: any): boolean => {
+            if (!node || typeof node !== 'object') {
+                return false;
+            }
+            if (node.type === 'text') {
+                return typeof node.text === 'string' && node.text.replaceAll(strings.ZERO_WIDTH_CHAR, '').length > 0;
+            }
+            if (node.type !== 'doc' && node.type !== 'paragraph') {
+                if (transformer instanceof Map && transformer.has(node.type)) {
+                    return Boolean(transformer.get(node.type)?.(node));
+                }
+                return true;
+            }
+            return Array.isArray(node.content) && node.content.some(hasNonWhitespaceNode);
+        };
+        return !json.content.some(hasNonWhitespaceNode);
     }
 
     canSend = () => {

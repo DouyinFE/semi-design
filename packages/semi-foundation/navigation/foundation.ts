@@ -2,7 +2,7 @@ import BaseFoundation, { DefaultAdapter } from '../base/foundation';
 import NavItem from './NavItem';
 import { ItemProps, ItemKey } from './itemFoundation';
 import { strings } from './constants';
-import { get } from 'lodash';
+import { get, isEmpty } from 'lodash';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
 
 export interface ItemKey2ParentKeysMap {
@@ -121,10 +121,11 @@ export default class NavigationFoundation<P = Record<string, any>, S = Record<st
      */
     init(lifecycle?: string) {
         const { defaultSelectedKeys, selectedKeys } = this.getProps();
-        let willSelectedKeys = selectedKeys || defaultSelectedKeys || [];
-        const { itemKeysMap, willOpenKeys, formattedItems } = this.getCalcState();
+        const isInitial = lifecycle === 'constructor';
+        let willSelectedKeys = selectedKeys || (isInitial ? defaultSelectedKeys : this.getState('selectedKeys')) || [];
+        const { itemKeysMap, willOpenKeys, formattedItems } = this.getCalcState(isInitial);
         const parentSelectKeys = this.selectLevelZeroParentKeys(itemKeysMap, willSelectedKeys);
-        willSelectedKeys = willSelectedKeys.concat(parentSelectKeys);
+        willSelectedKeys = Array.from(new Set(willSelectedKeys.concat(parentSelectKeys)));
 
         if (lifecycle === 'constructor') {
             return {
@@ -147,9 +148,9 @@ export default class NavigationFoundation<P = Record<string, any>, S = Record<st
     /**
      * Get the state to be calculated
      */
-    getCalcState() {
+    getCalcState(isInitial = false) {
         const { itemKeysMap, formattedItems } = this.getFormattedItems();
-        const willOpenKeys = this.getWillOpenKeys(itemKeysMap);
+        const willOpenKeys = this.getWillOpenKeys(itemKeysMap, isInitial);
         return { itemKeysMap, willOpenKeys, formattedItems };
     }
 
@@ -159,7 +160,8 @@ export default class NavigationFoundation<P = Record<string, any>, S = Record<st
     getFormattedItems() {
         const { items, children } = this.getProps();
         const formattedItems = this.formatItems(items);
-        const willHandleItems = Array.isArray(items) && items.length ? formattedItems : children;
+        const childItems = Array.isArray(children) ? children : [children];
+        const willHandleItems = Array.isArray(items) && items.length ? formattedItems : childItems;
         const itemKeysMap = NavigationFoundation.buildItemKeysMap(willHandleItems);
         return {
             itemKeysMap,
@@ -171,16 +173,20 @@ export default class NavigationFoundation<P = Record<string, any>, S = Record<st
      * Calculate the keys that will need to be opened soon
      * @param {*} itemKeysMap
      */
-    getWillOpenKeys(itemKeysMap: ItemKey2ParentKeysMap) {
+    getWillOpenKeys(itemKeysMap: ItemKey2ParentKeysMap, isInitial = false) {
         const { defaultOpenKeys, openKeys, defaultSelectedKeys, selectedKeys, mode } = this.getProps();
-        const { openKeys: stateOpenKeys = [] } = this.getStates();
+        const { openKeys: stateOpenKeys = [], selectedKeys: stateSelectedKeys, itemKeysMap: stateItemKeysMap } = this.getStates();
 
-        let willOpenKeys = openKeys || defaultOpenKeys || [];
+        let willOpenKeys = openKeys || (isInitial ? defaultOpenKeys : stateOpenKeys) || [];
+        // Items loaded after mount: open parents for any selected key whose item entry newly arrived in itemKeysMap
+        const newlyResolvedSelectedKeys = !isInitial && Array.isArray(stateSelectedKeys)
+            ? stateSelectedKeys.filter(key => !isNullOrUndefined(key) && !(stateItemKeysMap && key in stateItemKeysMap) && Boolean(itemKeysMap && key in itemKeysMap))
+            : [];
+        const currentSelectedKeys = selectedKeys || (isInitial ? defaultSelectedKeys : (newlyResolvedSelectedKeys.length ? newlyResolvedSelectedKeys : undefined));
         if (
             !(Array.isArray(defaultOpenKeys) ||
-            Array.isArray(openKeys)) && mode === strings.MODE_VERTICAL && (Array.isArray(defaultSelectedKeys) || Array.isArray(selectedKeys))
+            Array.isArray(openKeys)) && mode === strings.MODE_VERTICAL && Array.isArray(currentSelectedKeys)
         ) {
-            const currentSelectedKeys = Array.isArray(selectedKeys) ? selectedKeys : defaultSelectedKeys;
             willOpenKeys = stateOpenKeys.concat(this.getShouldOpenKeys(itemKeysMap, currentSelectedKeys));
             willOpenKeys = Array.from(new Set(willOpenKeys));
         }

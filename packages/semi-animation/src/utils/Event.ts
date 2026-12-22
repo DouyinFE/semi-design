@@ -42,7 +42,8 @@ export default class Event {
         if (!this._eventMap.has(event)) {
             return false;
         }
-        this._eventMap.get(event).forEach((callback: any) => callback(...args));
+        const callbacks = [...this._eventMap.get(event)];
+        callbacks.forEach((callback: any) => callback(...args));
         return true;
     }
 }

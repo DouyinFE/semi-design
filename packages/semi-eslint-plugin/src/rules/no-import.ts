@@ -24,8 +24,11 @@ const rule: Rule.RuleModule = {
     create(context) {
         return {
             ImportDeclaration: (node) => {
-                const fileName = context.getFilename();
-                const sourceCode = context.getSourceCode();
+                // `context.getFilename()` / `getSourceCode()` were removed in ESLint 10;
+                // `filename` / `sourceCode` exist since ESLint 8.40.
+                const ctx: any = context;
+                const fileName: string = ctx.filename ?? ctx.getFilename();
+                const sourceCode = ctx.sourceCode ?? ctx.getSourceCode();
                 const importName = node.source.raw;
                 const isFoundationFile = fileName.includes('semi-foundation');
                 const isUIFile = fileName.includes('semi-ui');
@@ -82,15 +85,21 @@ function isRelativePath(path: string) {
 
 function isImportRelativePackage(options: { path: string; fileName: string }) {
     const { path, fileName } = options;
-    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)[0];
-    const importPackageName = SEMI_PACKAGE_REG.exec(path)[0];
+    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)?.[0];
+    const importPackageName = SEMI_PACKAGE_REG.exec(path)?.[0];
+    if (!currentPackageName || !importPackageName) {
+        return false;
+    }
     return currentPackageName !== importPackageName && isRelativePath(path);
 }
 
 function isImportSelf(options: { path: string; fileName: string }) {
     const { path, fileName } = options;
-    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)[0];
-    const importPackageName = SEMI_PACKAGE_REG.exec(path)[0];
+    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)?.[0];
+    const importPackageName = SEMI_PACKAGE_REG.exec(path)?.[0];
+    if (!currentPackageName || !importPackageName) {
+        return false;
+    }
     return currentPackageName === importPackageName;
 }
 

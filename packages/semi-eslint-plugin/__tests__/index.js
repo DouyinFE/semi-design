@@ -2,7 +2,13 @@ const rule = require('../lib/rules/index').default;
 const RuleTester = require('eslint').RuleTester;
 const eslintConfig = require('../.eslintrc.json');
 
-const ruleTester = new RuleTester({ parserOptions: eslintConfig.parserOptions });
+// ESLint 9+ RuleTester only accepts flat config (`languageOptions`), older versions `parserOptions`.
+const eslintMajor = Number(require('eslint/package.json').version.split('.')[0]);
+const ruleTester = new RuleTester(
+    eslintMajor >= 9
+        ? { languageOptions: eslintConfig.parserOptions }
+        : { parserOptions: eslintConfig.parserOptions }
+);
 const { messages } = rule['no-import'].meta;
 
 ruleTester.run('no-import', rule['no-import'], {

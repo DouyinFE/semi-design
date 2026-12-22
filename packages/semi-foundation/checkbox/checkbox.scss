@@ -18,6 +18,7 @@ $module: #{$prefix}-checkbox;
     border $transition_duration-checkbox-border $transition_function-checkbox-border $transition_delay-checkbox-border;
     transform: scale($transform_scale-checkbox);
     column-gap: $spacing-checkbox_label-paddingLeft;
+    outline: none;
 
     input[type="checkbox"] {
         position: absolute;
