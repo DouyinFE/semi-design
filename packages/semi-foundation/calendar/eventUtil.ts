@@ -135,6 +135,11 @@ export const calcWeekData = (value: Date, monthStart: Date | null, mode = 'week'
     return calcRangeData(realValue, start, 7, mode, locale, weekStartsOn);
 };
 
+const normalizeEventRange = (event: EventObject) => {
+    const { start, end } = event;
+    return start && end && isBefore(end, start) ? { ...event, start: end, end: start } : event;
+};
+
 /**
  *
  * @param {object} event
@@ -144,6 +149,7 @@ export const calcWeekData = (value: Date, monthStart: Date | null, mode = 'week'
  */
 export const parseAllDayEvent = (event: EventObject, allDay = true, currDate: Date = undefined) => {
     const res = [];
+    event = normalizeEventRange(event);
     const { start, end } = event;
     if (start && end) {
         const diff = differenceInCalendarDays(end, start);
@@ -164,16 +170,14 @@ export const parseAllDayEvent = (event: EventObject, allDay = true, currDate: Da
  * parsed events
  */
 export const parseEvent = (event: EventObject) => {
-    const { start, end } = event;
     let res: EventObject[] = [];
     if (isAllDayEvent(event)) {
         return parseAllDayEvent(event);
     }
 
+    event = normalizeEventRange(event);
+    const { start, end } = event;
     if (start && end) {
-        if (!isBefore(start, end)) {
-            event = { ...event, start: end, end: start };
-        }
         if (isSameDay(start, end)) {
             res.push(copyEvent(event, startOfDay(start)));
         } else if (Math.abs(differenceInHours(start, end)) < 24) {
