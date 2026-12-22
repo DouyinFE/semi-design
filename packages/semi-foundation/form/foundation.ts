@@ -21,6 +21,7 @@ export default class FormFoundation extends BaseFoundation<BaseFormAdapter> {
     fields: Map<string, FieldStaff>;
     registered: Record<string, boolean>;
     registeredArrayField: Map<string, ArrayFieldStaff>;
+    private initialFormMountComplete = false;
 
     constructor(adapter: BaseFormAdapter) {
         super({ ...adapter });
@@ -82,6 +83,7 @@ export default class FormFoundation extends BaseFoundation<BaseFormAdapter> {
     }
 
     init() {
+        this.initialFormMountComplete = true;
         this._adapter.initFormId();
     }
 
@@ -484,7 +486,9 @@ export default class FormFoundation extends BaseFoundation<BaseFormAdapter> {
     }
 
     setValues(values: any, { isOverride = false }): void {
-        const _values = this._adapter.cloneDeep(values);
+        // formState.values must stay an object: isOverride writes it back verbatim, and copyFieldPath assumes it.
+        // 必须保证 formState.values 是对象：isOverride 会原样写回，copyFieldPath 也依赖它
+        const _values = values == null ? {} : this._adapter.cloneDeep(values);
         this.fields.forEach(field => {
             const value = ObjectUtil.get(_values, field.field);
             // When calling setValues to override the values, only need to trigger onValueChange and onChange once, so setNotNotify of setValue to true
@@ -695,6 +699,7 @@ export default class FormFoundation extends BaseFoundation<BaseFormAdapter> {
     // For Field and ArrayField to read and modify FormState
     getModifyFormStateApi() {
         return {
+            isInitialFormMount: !this.initialFormMountComplete,
             register: this.register,
             unRegister: this.unRegister,
             updateStateValue: this.updateStateValue,
