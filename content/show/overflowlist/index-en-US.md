@@ -227,7 +227,7 @@ import { IconAlarm, IconBookmark, IconCamera, IconDuration, IconEdit, IconFolder
 | Properties | Instructions | type | Default | version |
 | --- | --- | --- | --- | --- |
 | collapseFrom | Which direction the items should collapse from: start or end of the children. | `start`\| `end` | `end` | - |
-| items | All items to display in the list. | Record<string, any>[] | `true` | - |
+| items | All items to display in the list. | Record<string, any>[] | - | - |
 | minVisibleItems | The minimum number of visible items that should never collapse into the overflow menu. | number | 0 | - |
 | onOverflow | Callback invoked when the overflowed items change. | (overflowItems: Record<string, any>[]) => void | - | - |
 | overflowRenderer | Callback invoked to render the overflowed items. | (overflowItems: Record<string, any>[]) => React.ReactNode | - | - |
@@ -237,7 +237,7 @@ import { IconAlarm, IconBookmark, IconCamera, IconDuration, IconEdit, IconFolder
 
 | Properties | Instructions | type | Default | version |
 | --- | --- | --- | --- | --- |
-| items | All items to display in the list. **Key is required.** | Record<string, any>[] | `true` | - |
+| items | All items to display in the list. **Key is required.** | Record<string, any>[] | - | - |
 | onIntersect | Callback invoked when the overflowed items change. | ({[key: string]: [IntersectionObserverEntry](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserverEntry)}) => void | - | - |
 | overflowRenderer | Callback invoked to render the overflowed items. | (overflowItems: Record<string, any>[]) => React.ReactNode[] | - | - |
 | threshold | At what percentage of the target's visibility the observer's callback should be executed. | number | 0.75 | - |

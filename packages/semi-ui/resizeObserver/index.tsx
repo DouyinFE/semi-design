@@ -41,8 +41,10 @@ export default class ReactResizeObserver extends BaseComponent<ReactResizeObserv
     element: Element;
     _parentNode: Element;
     mounted = false;
+    private composedRefSource: unknown = Symbol('uninitialized');
+    private composedRef: (node: HTMLDivElement | null) => void | (() => void);
 
-    formerPropertyValue: Map<Element, number> = new Map()
+    formerPropertyValue: Map<Element, number> = new Map();
 
 
     constructor(props: ReactResizeObserverProps) {
@@ -67,7 +69,9 @@ export default class ReactResizeObserver extends BaseComponent<ReactResizeObserv
             this.observer.disconnect();
             this.observer = null;
             this.element = null;
+            this._parentNode = null;
         }
+        this.formerPropertyValue.clear();
     }
 
     getElement = () => {
@@ -110,17 +114,23 @@ export default class ReactResizeObserver extends BaseComponent<ReactResizeObserv
         if (!(element && element instanceof Element)) {
             // stop everything if not defined
             this.observer.disconnect();
+            this.element = null;
+            this._parentNode = null;
+            this.formerPropertyValue.clear();
             return;
         }
 
-        if (element === this.element && !force) {
+        const parentChanged = this.props.observeParent && element.parentNode !== this._parentNode;
+        if (element === this.element && !force && !parentChanged) {
             // abort if given same element -- nothing to update (unless forced)
             return;
         } else {
             // clear observer list if new element
             this.observer.disconnect();
+            this.formerPropertyValue.clear();
             // remember element reference for next time
             this.element = element;
+            this._parentNode = null;
         }
 
         // observer callback is invoked immediately when observing new elements
@@ -138,29 +148,40 @@ export default class ReactResizeObserver extends BaseComponent<ReactResizeObserv
         }
     }
 
-    mergeRef = (ref: any, node: HTMLDivElement) => {
+    mergeRef = (ref: any, node: HTMLDivElement | null) => {
         this.childNode = node;
         const cleanup = typeof ref === 'function' ? ref(node) : undefined;
         if (typeof ref === 'object' && ref && 'current' in ref) {
             ref.current = node;
         }
-        if (this.mounted && node) {
+        if (this.mounted) {
             this.observeElement();
         }
         if (typeof cleanup === 'function') {
             return () => {
                 this.childNode = null;
+                if (this.mounted) {
+                    this.observeElement();
+                }
                 cleanup();
             };
         }
         return undefined;
     };
 
+    getChildRefCallback = (ref: any) => {
+        if (this.composedRefSource !== ref) {
+            this.composedRefSource = ref;
+            this.composedRef = (node: HTMLDivElement | null) => this.mergeRef(ref, node);
+        }
+        return this.composedRef;
+    };
+
     render() {
         const child = React.Children.only(this.props.children);
         const ref = getRef(child);
         return React.cloneElement(child as React.ReactElement<any>, {
-            ref: (node: HTMLDivElement) => this.mergeRef(ref, node),
+            ref: this.getChildRefCallback(ref),
         });
     }
 }

@@ -531,7 +531,11 @@ export default class Tooltip extends BaseComponent<TooltipProps, TooltipState> {
                     this.containerPosition = positionInBody;
                     return;
                 }
+                cancelAnimationFrame(this.containerPositionFrame);
                 this.containerPositionFrame = requestAnimationFrame(() => {
+                    if (!this.mounted) {
+                        return;
+                    }
                     const container = this.getPopupContainer();
                     if (container && isHTMLElement(container)) {
                         // getComputedStyle need first parameter is Element type
@@ -592,6 +596,9 @@ export default class Tooltip extends BaseComponent<TooltipProps, TooltipState> {
         this.getPopupContainer = this.props.getPopupContainer || this.context.getPopupContainer || defaultGetContainer;
         this.foundation.init();
         runAfterTicks(() => {
+            if (!this.mounted) {
+                return;
+            }
             let triggerEle = this.triggerEl.current;
             if (triggerEle && !(triggerEle instanceof HTMLElement)) {
                 triggerEle = resolveDOM(triggerEle);

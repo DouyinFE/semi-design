@@ -28,7 +28,7 @@ export interface ContainerAdapter extends DefaultAdapter<ContainerProps, Contain
     notifyVisibleChange: (visible: boolean) => void;
     setOnKeyDownListener: () => void;
     removeKeyDownListener: () => void;
-    toggleDisplayNone: (displayNone: boolean) => void
+    toggleDisplayNone: (displayNone: boolean, callback?: () => void) => void
 }
 
 export default class ContainerFoundation extends BaseFoundation<ContainerAdapter> {
@@ -37,7 +37,9 @@ export default class ContainerFoundation extends BaseFoundation<ContainerAdapter
         super({ ...ContainerFoundation.defaultAdapter, ...adapter });
     }
 
-    init = () => {};
+    init = () => {
+        this._lastVisible = Boolean(this.getProp('visible'));
+    };
 
     destroy = () => {
         this.afterHide();
@@ -68,16 +70,21 @@ export default class ContainerFoundation extends BaseFoundation<ContainerAdapter
         this._adapter.notifyVisibleChange(visible);
     }
 
-    toggleDisplayNone = (displayNone: boolean) => {
-        this._adapter.toggleDisplayNone(displayNone);
+    toggleDisplayNone = (displayNone: boolean, callback?: () => void) => {
+        this._adapter.toggleDisplayNone(displayNone, callback);
     }
 
     handleAnimationEnd = () => {
         const { visible } = this.getProps();
-        this.toggleDisplayNone(!visible);
-        if (Boolean(visible) !== this._lastVisible) {
-            this._lastVisible = Boolean(visible);
-            this.onVisibleChange(this._lastVisible);
+        const nextVisible = Boolean(visible);
+        const shouldNotify = nextVisible !== this._lastVisible;
+        if (shouldNotify) {
+            this._lastVisible = nextVisible;
         }
+        this.toggleDisplayNone(!visible, () => {
+            if (shouldNotify) {
+                this.onVisibleChange(nextVisible);
+            }
+        });
     }
 }

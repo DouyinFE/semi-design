@@ -219,6 +219,9 @@ class AIChatInput extends BaseComponent<AIChatInputProps, AIChatInputState> {
         const { suggestions, keepSkillAfterSend, clearContentOnGenerating } = this.props;
         if (!isEqual(suggestions, prevProps.suggestions)) {
             const newVisible = (suggestions && suggestions.length > 0) ? true : false;
+            if (newVisible && this.state.activeSuggestionIndex >= suggestions.length) {
+                this.foundation.setActiveSuggestionIndex(0);
+            }
             newVisible ? this.foundation.showSuggestionPanel() :
                 this.foundation.hideSuggestionPanel();
         }

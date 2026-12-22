@@ -2,7 +2,7 @@ import BaseFoundation, { DefaultAdapter } from '../base/foundation';
 import keyCode from '../utils/keyCode';
 import { numbers } from './constants';
 import { toNumber, toString, get, isString } from 'lodash';
-import { minus as numberMinus } from '../utils/number';
+import { minus as numberMinus, plus as numberPlus } from '../utils/number';
 
 export interface InputNumberAdapter extends DefaultAdapter {
     setValue: (value: number | string, cb?: (...args: any[]) => void) => void;
@@ -500,11 +500,15 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
         if (step < 0) {
             // Js accuracy problem
             if (Math.abs(numberMinus(min, curNum)) >= stepAbs) {
-                curNum = (Math.round(curNum * scale + step * scale)) / scale;
+                curNum = Number.isFinite(scale) && Math.abs(curNum * scale) <= Number.MAX_SAFE_INTEGER && Math.abs(step * scale) <= Number.MAX_SAFE_INTEGER
+                    ? (Math.round(curNum * scale + step * scale)) / scale
+                    : numberPlus(curNum, step);
             }
         } else if (step > 0) {
             if (Math.abs(numberMinus(max, curNum)) >= stepAbs) {
-                curNum = (Math.round(curNum * scale + step * scale)) / scale;
+                curNum = Number.isFinite(scale) && Math.abs(curNum * scale) <= Number.MAX_SAFE_INTEGER && Math.abs(step * scale) <= Number.MAX_SAFE_INTEGER
+                    ? (Math.round(curNum * scale + step * scale)) / scale
+                    : numberPlus(curNum, step);
             }
         }
         if (typeof min === 'number' && min > curNum) {

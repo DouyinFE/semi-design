@@ -26,6 +26,7 @@ describe('AIChatInput suggestion content', () => {
             getPopupID: () => 'suggestions',
             setContent: sinon.spy(content => editor.commands.setContent(content)),
             focusEditor: sinon.spy(),
+            notifySuggestClick: sinon.spy(),
             unregisterClickOutsideHandler: sinon.spy(),
         };
         foundation = new AIChatInputFoundation(adapter);

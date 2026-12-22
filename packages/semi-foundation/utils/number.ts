@@ -12,8 +12,15 @@ export function plus(num1: number, num2: number) {
         return Math.max(0, (coefficient.split('.')[1] || '').length - Number(exponent));
     }));
     const baseNum = Math.pow(10, digits);
-    const scaledSum = num1 * baseNum + num2 * baseNum;
-    if (!Number.isFinite(scaledSum)) {
+    const scaled1 = num1 * baseNum;
+    const scaled2 = num2 * baseNum;
+    const scaledSum = scaled1 + scaled2;
+    if (
+        !Number.isFinite(scaledSum) ||
+        Math.abs(scaled1) > Number.MAX_SAFE_INTEGER ||
+        Math.abs(scaled2) > Number.MAX_SAFE_INTEGER ||
+        Math.abs(scaledSum) > Number.MAX_SAFE_INTEGER
+    ) {
         return num1 + num2;
     }
     // Shift back in decimal form to avoid introducing division rounding errors.

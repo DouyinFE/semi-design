@@ -225,7 +225,7 @@ class AutoComplete<T extends AutoCompleteItems> extends BaseComponent<AutoComple
         this.optionsRef = React.createRef();
         this.optionContainerEl = React.createRef();
         this.clickOutsideHandler = null;
-        this.optionListId = '';
+        this.optionListId = props.id ? `${props.id}-listbox` : '';
 
         warning(
             'triggerRender' in this.props && typeof this.props.triggerRender === 'function',
@@ -356,7 +356,12 @@ class AutoComplete<T extends AutoCompleteItems> extends BaseComponent<AutoComple
 
     componentDidMount() {
         this.foundation.init();
-        this.optionListId = getUuidShort();
+        if (!this.optionListId) {
+            this.optionListId = getUuidShort();
+            if (this.state.visible) {
+                this.forceUpdate();
+            }
+        }
     }
 
     componentWillUnmount() {
@@ -405,11 +410,12 @@ class AutoComplete<T extends AutoCompleteItems> extends BaseComponent<AutoComple
             autoFocus,
             value,
             id,
-            clearIcon
+            clearIcon,
+            loading
         } = this.props;
         const { inputValue, keyboardEventSet, selection, visible, focusIndex, options } = this.state;
-        const activeOption = options.filter(option => option.show)[focusIndex];
-        const activeOptionId = visible && activeOption && typeof activeOption.renderOptionItem !== 'function' ?
+        const activeOption = !loading ? options.filter(option => option.show)[focusIndex] : undefined;
+        const activeOptionId = visible && activeOption && !activeOption.empty && typeof activeOption.renderOptionItem !== 'function' ?
             `${prefixCls}-${this.optionListId}-option-${focusIndex}` : undefined;
 
         const useCustomTrigger = typeof triggerRender === 'function';

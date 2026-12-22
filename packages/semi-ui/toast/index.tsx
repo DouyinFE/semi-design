@@ -60,8 +60,32 @@ const createBaseToast = () => class ToastList extends BaseComponent<ToastListPro
     static pendingToasts = new Map<string, ToastReactProps>();
     stack: boolean = false;
     appliedUpdates = new WeakSet<ToastInstance>();
+    leaveFallbackTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
     innerWrapperRef: React.RefObject<HTMLDivElement> = React.createRef();
+
+    componentWillUnmount(): void {
+        this.leaveFallbackTimers.forEach(timer => clearTimeout(timer));
+        this.leaveFallbackTimers.clear();
+    }
+
+    evictRemovedToast = (id: string) => {
+        const timer = this.leaveFallbackTimers.get(id);
+        if (timer) {
+            clearTimeout(timer);
+            this.leaveFallbackTimers.delete(id);
+        }
+        this.setState(prev => {
+            if (!prev.removedItems?.some(removed => removed.id === id)) {
+                return null;
+            }
+            return {
+                ...prev,
+                removedItems: prev.removedItems.filter(removed => removed.id !== id),
+                orderedIds: prev.orderedIds.filter(itemId => itemId !== id),
+            };
+        });
+    };
 
     constructor(props: ToastListProps) {
         super(props);
@@ -303,7 +327,19 @@ const createBaseToast = () => class ToastList extends BaseComponent<ToastListPro
         const refFn: React.LegacyRef<Toast> = (toast) => {
             // A toast removed through Toast.close stays mounted while leaving, so it must not fire close.
             if (toast && removedItems.some(item => item.id === toast.foundation._id)) {
+                const id = toast.foundation._id;
                 toast.foundation.markClosed();
+                const el = (toast as any).toastEle?.current ?? document.querySelector(`[data-toast-id="${id}"]`);
+                if (typeof window !== 'undefined' && el instanceof Element) {
+                    const style = window.getComputedStyle(el);
+                    const noAnimation = style.animationName === 'none' || (style.animationDuration !== '' && parseFloat(style.animationDuration) === 0 && parseFloat(style.animationDelay || '0') === 0);
+                    if (noAnimation && !this.leaveFallbackTimers.has(id)) {
+                        this.leaveFallbackTimers.set(id, setTimeout(() => this.evictRemovedToast(id), 0));
+                    }
+                }
+            } else if (toast && this.leaveFallbackTimers.has(toast.foundation._id)) {
+                clearTimeout(this.leaveFallbackTimers.get(toast.foundation._id));
+                this.leaveFallbackTimers.delete(toast.foundation._id);
             }
             const update = toast && updatedItems.find(item => item.id === toast.foundation._id);
             if (update && !this.appliedUpdates.has(update)) {
@@ -333,23 +369,7 @@ const createBaseToast = () => class ToastList extends BaseComponent<ToastListPro
                                 if (animationState !== 'leave') {
                                     return;
                                 }
-
-                                // When leave animation ends, remove it from removedItems.
-                                // This ensures:
-                                // 1) No extra re-mount during closing animation
-                                // 2) Toast/content will finally unmount after animation (avoid hidden DOM/memory retention)
-                                // 3) ToastFoundation.destroy() runs to clear timers
-                                this.setState(prev => {
-                                    // If this toast is no longer marked as removed (e.g. updated/reopened), do nothing
-                                    if (!prev.removedItems?.some(removed => removed.id === item.id)) {
-                                        return null;
-                                    }
-                                    return {
-                                        ...prev,
-                                        removedItems: prev.removedItems.filter(removed => removed.id !== item.id),
-                                        orderedIds: prev.orderedIds.filter(id => id !== item.id),
-                                    };
-                                });
+                                this.evictRemovedToast(item.id);
                             }}
                         >
                             {

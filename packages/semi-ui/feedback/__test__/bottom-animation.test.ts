@@ -19,8 +19,10 @@ it.each([['sideSheet', 'feedback'], ['feedback', 'sideSheet']])('closes both bot
     document.head.appendChild(style);
     document.body.appendChild(root);
     try {
-        const frameRules = Array.from(style.sheet.cssRules).filter((rule): rule is CSSKeyframesRule => rule.type === CSSRule.KEYFRAMES_RULE);
-        const styleRules = Array.from(style.sheet.cssRules).filter((rule): rule is CSSStyleRule => rule.type === CSSRule.STYLE_RULE);
+        const KEYFRAMES_RULE = typeof CSSRule !== 'undefined' ? CSSRule.KEYFRAMES_RULE : 7;
+        const STYLE_RULE = typeof CSSRule !== 'undefined' ? CSSRule.STYLE_RULE : 1;
+        const frameRules = Array.from(style.sheet.cssRules).filter((rule): rule is CSSKeyframesRule => rule.type === KEYFRAMES_RULE);
+        const styleRules = Array.from(style.sheet.cssRules).filter((rule): rule is CSSStyleRule => rule.type === STYLE_RULE);
         const transformAt = (element, edge: 'from' | 'to') => {
             const computed = getComputedStyle(element);
             const name = computed.animationName || computed.animation.split(' ')[0];

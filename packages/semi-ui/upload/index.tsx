@@ -412,7 +412,7 @@ class Upload extends BaseComponent<UploadProps, UploadState> {
                                                         }
                                                     }
                                                 };
-                                                processClipboardItems();
+                                                return processClipboardItems();
                                             }).catch(error => {
                                                 this.foundation.notifyPastingErrorIfUnhandled(pending, error);
                                             });

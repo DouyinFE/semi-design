@@ -89,6 +89,7 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
     foundation!: AvatarFoundation;
     avatarRef: React.RefObject<HTMLElement | null>;
     private imageVersion = 0;
+    private errorHandledForVersion = -1;
 
     constructor(props: AvatarProps) {
         super(props);
@@ -141,15 +142,33 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
     componentDidMount() {
         this.foundation = new AvatarFoundation<AvatarProps, AvatarState>(this.adapter);
         this.foundation.init();
+        const imgNode = this.avatarRef?.current?.querySelector('img');
+        if (imgNode && this.props.src && imgNode.complete && imgNode.naturalWidth === 0) {
+            this.notifyImageError(this.imageVersion);
+        }
+    }
+
+    private notifyImageError(version: number, event?: React.SyntheticEvent<HTMLImageElement>) {
+        if (version === this.imageVersion && this.errorHandledForVersion !== version) {
+            this.errorHandledForVersion = version;
+            this.foundation.handleImgLoadError(event);
+        }
     }
 
     componentDidUpdate(prevProps: AvatarProps, prevState: AvatarState) {
         if (this.props.src !== prevProps.src) {
             this.imageVersion++;
+            this.errorHandledForVersion = -1;
         }
         if (this.props.src && this.props.src !== prevProps.src) {
             const version = this.imageVersion;
             const image = new Image(0, 0);
+            if (this.props.imgAttr?.crossOrigin) {
+                image.crossOrigin = this.props.imgAttr.crossOrigin;
+            }
+            if (this.props.imgAttr?.referrerPolicy) {
+                image.referrerPolicy = this.props.imgAttr.referrerPolicy;
+            }
             image.src = this.props.src;
             image.onload = () => {
                 if (version === this.imageVersion) {
@@ -157,14 +176,10 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
                 }
             };
             image.onerror = () => {
-                if (version === this.imageVersion) {
-                    this.setState({ isImgExist: false });
-                }
+                this.notifyImageError(version);
             };
             image.onabort = () => {
-                if (version === this.imageVersion) {
-                    this.setState({ isImgExist: false });
-                }
+                this.notifyImageError(version);
             };
         }
         // Text shows when there is no src or the image failed; clearing src keeps isImgExist true.
@@ -194,7 +209,7 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
     }
 
     handleError(event: React.SyntheticEvent<HTMLImageElement>) {
-        this.foundation.handleImgLoadError(event);
+        this.notifyImageError(this.imageVersion, event);
     }
 
     handleKeyDown(event: any) {

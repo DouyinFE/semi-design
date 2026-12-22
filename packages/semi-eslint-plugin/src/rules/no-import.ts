@@ -85,15 +85,21 @@ function isRelativePath(path: string) {
 
 function isImportRelativePackage(options: { path: string; fileName: string }) {
     const { path, fileName } = options;
-    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)[0];
-    const importPackageName = SEMI_PACKAGE_REG.exec(path)[0];
+    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)?.[0];
+    const importPackageName = SEMI_PACKAGE_REG.exec(path)?.[0];
+    if (!currentPackageName || !importPackageName) {
+        return false;
+    }
     return currentPackageName !== importPackageName && isRelativePath(path);
 }
 
 function isImportSelf(options: { path: string; fileName: string }) {
     const { path, fileName } = options;
-    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)[0];
-    const importPackageName = SEMI_PACKAGE_REG.exec(path)[0];
+    const currentPackageName = SEMI_PACKAGE_REG.exec(fileName)?.[0];
+    const importPackageName = SEMI_PACKAGE_REG.exec(path)?.[0];
+    if (!currentPackageName || !importPackageName) {
+        return false;
+    }
     return currentPackageName === importPackageName;
 }
 

@@ -431,13 +431,17 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
             return 0;
         };
         const step = this._adapter.getProp('step');
-        const { min: minValue } = this._adapter.getStates();
+        const { min: minValue, max: maxValue } = this._adapter.getStates();
         const transWay = (() => {
             // Values sit on min, min + step, min + 2 * step, ... so they need the decimals of both step and min
             const decimals = Math.max(checkHowManyDecimals(step), checkHowManyDecimals(minValue));
             const multipler = Math.pow(10, decimals);
             return (value: number) => {
-                return Math.round(value * multipler) / multipler;
+                if (typeof maxValue === 'number' && value === maxValue) {
+                    return maxValue;
+                }
+                const rounded = Math.round(value * multipler) / multipler;
+                return typeof maxValue === 'number' ? Math.min(maxValue, rounded) : rounded;
             };
         })();
         

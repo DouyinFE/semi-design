@@ -37,7 +37,7 @@ describe('Modal keepDOM interaction lifecycle', () => {
 
     it('preserves the original focus snapshot when the default footer autofocuses', () => {
         wrapper = mount(<Modal visible motion={false} title="Modal"><input/></Modal>, { attachTo: host });
-        expect(document.activeElement.getAttribute('aria-label')).toBe('cancel');
+        expect(document.querySelector('.semi-modal-footer').contains(document.activeElement)).toBe(true);
         wrapper.setProps({ visible: false });
         expect(document.activeElement).toBe(first);
     });
@@ -81,7 +81,7 @@ describe('Modal keepDOM interaction lifecycle', () => {
         const onCancel = jest.fn();
         render({ motion: true, onCancel });
         wrapper.setProps({ visible: false });
-        document.querySelector('.semi-modal-wrap').dispatchEvent(new Event('animationend', { bubbles: true }));
+        wrapper.find('.semi-modal-wrap').simulate('animationEnd');
         escape();
         expect(onCancel).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(first);

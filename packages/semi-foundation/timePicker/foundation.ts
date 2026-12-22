@@ -271,6 +271,10 @@ class TimePickerFoundation<P = Record<string, any>, S = Record<string, any>> ext
                         timeZone
                     )
                 );
+            } else if (this.isValidTimeZone(__prevTimeZone)) {
+                dates = dates.map(date =>
+                    this._isEmptyRangeEnd(date) ? date : this.toInstant(date, __prevTimeZone)
+                );
             }
             if (this._adapter.isRangePicker()) {
                 invalid = dates.some((d, idx) => {

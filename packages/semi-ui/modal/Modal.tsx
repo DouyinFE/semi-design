@@ -8,7 +8,8 @@ import React, { CSSProperties, LegacyRef, ReactNode } from 'react';
 import BaseComponent from '../_base/baseComponent';
 import CSSAnimation from "../_cssAnimation";
 import Portal from '../_portal';
-import { getDefaultPropsFromGlobalConfig, getScrollbarWidth } from '../_utils';
+import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { acquireBodyScrollLock, releaseBodyScrollLock } from '../_utils/bodyScrollLock';
 import Button from '../button';
 import { ButtonProps } from '../button/Button';
 import { Locale } from '../locale/interface';
@@ -18,9 +19,6 @@ import confirm, { withConfirm, withError, withInfo, withSuccess, withWarning } f
 import useModal from './useModal';
 
 export let destroyFns: any[] = [];
-let bodyScrollLockCount = 0;
-let originalBodyOverflow: string;
-let originalBodyWidth: string;
 export type ConfirmType = 'leftTop' | 'leftBottom' | 'rightTop' | 'rightBottom';
 export type Directions = 'ltr' | 'rtl';
 export type { ModalState };
@@ -140,16 +138,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                 if (this.hasBodyScrollLock || (getPopupContainer && getPopupContainer() !== document.body)) {
                     return;
                 }
-                if (bodyScrollLockCount === 0) {
-                    originalBodyOverflow = document.body.style.overflow;
-                    originalBodyWidth = document.body.style.width;
-                    if (originalBodyOverflow !== 'hidden') {
-                        const scrollBarWidth = getScrollbarWidth();
-                        document.body.style.overflow = 'hidden';
-                        document.body.style.width = `calc(${originalBodyWidth || '100%'} - ${scrollBarWidth}px)`;
-                    }
-                }
-                bodyScrollLockCount++;
+                acquireBodyScrollLock();
                 this.hasBodyScrollLock = true;
             },
             enabledBodyScroll: () => {
@@ -157,12 +146,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                     return;
                 }
                 this.hasBodyScrollLock = false;
-                bodyScrollLockCount--;
-                // A pre-existing hidden style belongs to another owner and must not be restored here.
-                if (bodyScrollLockCount === 0 && originalBodyOverflow !== 'hidden') {
-                    document.body.style.overflow = originalBodyOverflow;
-                    document.body.style.width = originalBodyWidth;
-                }
+                releaseBodyScrollLock();
             },
             notifyCancel: (e: React.MouseEvent) => {
                 return this.props.onCancel(e);
@@ -306,7 +290,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                         loading={cancelLoading === undefined ? this.state.onCancelReturnPromiseStatus === "pending" : cancelLoading}
                         type="tertiary"
                         block={footerFill}
-                        autoFocus={true}
+                        autoFocus={!this.state.displayNone}
                         {...this.props.cancelButtonProps}
                         style={{
                             ...footerFill ? { marginLeft: "unset" } : {},

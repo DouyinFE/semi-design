@@ -178,9 +178,11 @@ export default class NavigationFoundation<P = Record<string, any>, S = Record<st
         const { openKeys: stateOpenKeys = [], selectedKeys: stateSelectedKeys, itemKeysMap: stateItemKeysMap } = this.getStates();
 
         let willOpenKeys = openKeys || (isInitial ? defaultOpenKeys : stateOpenKeys) || [];
-        // Items loaded after mount: the first non-empty map has never been used to open parents of the selected keys
-        const isFirstItemsLoad = !isInitial && isEmpty(stateItemKeysMap) && !isEmpty(itemKeysMap);
-        const currentSelectedKeys = selectedKeys || (isInitial ? defaultSelectedKeys : (isFirstItemsLoad ? stateSelectedKeys : undefined));
+        // Items loaded after mount: open parents for any selected key whose item entry newly arrived in itemKeysMap
+        const newlyResolvedSelectedKeys = !isInitial && Array.isArray(stateSelectedKeys)
+            ? stateSelectedKeys.filter(key => !isNullOrUndefined(key) && !(stateItemKeysMap && key in stateItemKeysMap) && Boolean(itemKeysMap && key in itemKeysMap))
+            : [];
+        const currentSelectedKeys = selectedKeys || (isInitial ? defaultSelectedKeys : (newlyResolvedSelectedKeys.length ? newlyResolvedSelectedKeys : undefined));
         if (
             !(Array.isArray(defaultOpenKeys) ||
             Array.isArray(openKeys)) && mode === strings.MODE_VERTICAL && Array.isArray(currentSelectedKeys)

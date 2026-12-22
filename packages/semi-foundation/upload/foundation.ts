@@ -1089,7 +1089,8 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
      * event arrives; clipboard read results must wait for it before being used.
      */
     beginPasting(): PendingPaste {
-        // A new keydown is a new paste action, so the previous one can no longer have a late native event.
+        // A new keydown is a new paste action, so cancel any in-flight pending paste and clear previous dedupe state.
+        this.markPastingHandled();
         this.clearKeyboardPaste();
         const pending = { handled: false } as PendingPaste;
         pending.ready = new Promise<void>(resolve => {
@@ -1144,7 +1145,10 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
 
     notifyPastingErrorIfUnhandled(pending: PendingPaste, error: Error | PermissionStatus): void {
         pending.ready.then(() => {
-            if (!pending.handled && !this.destroyState) this._adapter.notifyPastingError(error);
+            const { disabled, addOnPasting } = this.getProps();
+            if (!pending.handled && !this.destroyState && addOnPasting && !disabled) {
+                this._adapter.notifyPastingError(error);
+            }
         });
     }
 

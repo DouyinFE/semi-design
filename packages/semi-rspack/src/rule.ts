@@ -79,7 +79,7 @@ export function createPrefixLoaderRule(opts?: SemiWebpackPluginOptions) {
 
 export function createWebComponentLoaderRule(opts?: SemiWebpackPluginOptions) {
     return {
-        test: opts.webComponentPath instanceof RegExp ? opts.webComponentPath : /src\/([^/]+\/)*[^/]+\.(ts|tsx|js|jsx)$/,
+        test: opts.webComponentPath instanceof RegExp ? opts.webComponentPath : /src[\\/]([^\\/]+[\\/])*[^\\/]+\.(ts|tsx|js|jsx)$/,
         type: 'javascript/auto',
         exclude: /node_modules/,
         use: [{ loader: WEB_COMPONENT_LOADER }],

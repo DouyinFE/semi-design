@@ -14,7 +14,7 @@ describe('Typography copy feedback', () => {
         const onCopy = rs.fn();
         const wrapper = mount(<Typography.Paragraph copyable={{ onCopy }}>hello</Typography.Paragraph>);
         try {
-            wrapper.find('span[role="button"]').simulate('click');
+            wrapper.find('[role="button"]').simulate('click');
             expect(copy).toHaveBeenCalledWith('hello');
             expect(onCopy).toHaveBeenCalledTimes(1);
             expect(onCopy.mock.calls[0][2]).toBe(result);

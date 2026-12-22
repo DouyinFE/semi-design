@@ -67,6 +67,10 @@ export default class ToastFoundation extends BaseFoundation<ToastAdapter> {
     }
 
     startCloseTimer_() {
+        if (this._closed) {
+            return;
+        }
+        this.clearCloseTimer_();
         // unit: s
         const duration = this._adapter.getProp('duration');
         if (duration && isNumber(duration)) {
