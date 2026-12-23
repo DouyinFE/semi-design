@@ -1178,6 +1178,136 @@ export default class Tooltip<P = Record<string, any>, S = Record<string, any>> e
                     break;
             }
 
+            if (!position.includes('Over')) {
+                const isNumericSpacing = typeof raw_spacing === 'number';
+                const spacingX = isNumericSpacing ? raw_spacing : raw_spacing.x;
+                const spacingY = isNumericSpacing ? raw_spacing : raw_spacing.y;
+                // Numeric spacing only applies to the main axis. With { x, y }, each axis uses its own offset.
+                const crossSpacingX = isNumericSpacing ? 0 : raw_spacing.x;
+                const crossSpacingY = isNumericSpacing ? 0 : raw_spacing.y;
+                // calcPosStyle treats placements containing top/bottom as vertical; keep aligned side placements consistent.
+                const sideAlignedSpacing = isNumericSpacing
+                    ? { main: raw_spacing, cross: 0 }
+                    : { main: raw_spacing.y, cross: raw_spacing.x };
+                const leftSpace = Math.min(clientLeft - marginLeft, clientLeftInContainer - marginLeft);
+                const rightSpace = Math.min(restClientRight - marginRight, restClientRightInContainer - marginRight);
+                const topSpace = Math.min(clientTop - marginTop, clientTopInContainer - marginTop);
+                const bottomSpace = Math.min(restClientBottom - marginBottom, restClientBottomInContainer - marginBottom);
+                const visibleLeft = Math.max(0, containerRect.left) + marginLeft;
+                const visibleRight = Math.min(innerWidth, containerRect.right) - marginRight;
+                const visibleTop = Math.max(0, containerRect.top) + marginTop;
+                const visibleBottom = Math.min(innerHeight, containerRect.bottom) - marginBottom;
+                const isVerticalPosition = position.startsWith('top') || position.startsWith('bottom');
+                const isHorizontalPosition = position.startsWith('left') || position.startsWith('right');
+                const middleX = triggerRect.left + triggerRect.width / 2;
+                const middleY = triggerRect.top + triggerRect.height / 2;
+
+                // Match existing semantics: only mark overflow when both viewport and container overflow.
+                // This prevents a scrolled body container (negative containerRect.top) from pinning the popup off-screen.
+                const getOverflowFlags = (popupLeft: number, popupTop: number, popupWidth: number, popupHeight: number) => {
+                    const isViewXOverFlow = popupLeft < marginLeft || popupLeft + popupWidth > innerWidth - marginRight;
+                    const isViewYOverFlow = popupTop < marginTop || popupTop + popupHeight > innerHeight - marginBottom;
+                    const isContainerXOverFlow = popupLeft < containerRect.left + marginLeft
+                        || popupLeft + popupWidth > containerRect.right - marginRight;
+                    const isContainerYOverFlow = popupTop < containerRect.top + marginTop
+                        || popupTop + popupHeight > containerRect.bottom - marginBottom;
+                    return {
+                        isWidthOverFlow: isViewXOverFlow && isContainerXOverFlow,
+                        isHeightOverFlow: isViewYOverFlow && isContainerYOverFlow,
+                    };
+                };
+                const fitsHorizontally = (left: number) => left >= visibleLeft && left + wrapperRect.width <= visibleRight;
+                const fitsVertically = (top: number) => top >= visibleTop && top + wrapperRect.height <= visibleBottom;
+
+                if (
+                    isVerticalPosition
+                    && topSpace < wrapperRect.height + spacingY
+                    && bottomSpace < wrapperRect.height + spacingY
+                ) {
+                    const leftFits = leftSpace >= wrapperRect.width + spacingX;
+                    const rightFits = rightSpace >= wrapperRect.width + spacingX;
+                    if (leftFits || rightFits) {
+                        const fallbackSide = leftFits && (!rightFits || leftSpace > rightSpace) ? 'left' : 'right';
+                        const popupLeft = fallbackSide === 'left'
+                            ? triggerRect.left - spacingX - wrapperRect.width
+                            : triggerRect.right + spacingX;
+                        const centeredTop = middleY + crossSpacingY - wrapperRect.height / 2;
+                        if (fitsVertically(centeredTop)) {
+                            return {
+                                position: fallbackSide,
+                                ...getOverflowFlags(popupLeft, centeredTop, wrapperRect.width, wrapperRect.height),
+                            };
+                        }
+
+                        const alignedLeft = fallbackSide === 'left'
+                            ? triggerRect.left - sideAlignedSpacing.main - wrapperRect.width
+                            : triggerRect.right + sideAlignedSpacing.main;
+                        const alignedFitsHorizontally = fallbackSide === 'left'
+                            ? leftSpace >= wrapperRect.width + sideAlignedSpacing.main
+                            : rightSpace >= wrapperRect.width + sideAlignedSpacing.main;
+                        if (alignedFitsHorizontally) {
+                            const alignedTop = triggerRect.top + sideAlignedSpacing.cross;
+                            const alignedBottom = triggerRect.bottom + sideAlignedSpacing.cross - wrapperRect.height;
+                            const topAlignedFits = fitsVertically(alignedTop);
+                            const bottomAlignedFits = fitsVertically(alignedBottom);
+                            if (topAlignedFits || bottomAlignedFits) {
+                                const chooseTop = topAlignedFits && bottomAlignedFits
+                                    ? centeredTop < visibleTop
+                                    : topAlignedFits;
+                                return {
+                                    position: `${fallbackSide}${chooseTop ? 'Top' : 'Bottom'}`,
+                                    ...getOverflowFlags(alignedLeft, chooseTop ? alignedTop : alignedBottom, wrapperRect.width, wrapperRect.height),
+                                };
+                            }
+                        }
+
+                        return {
+                            position: fallbackSide,
+                            ...getOverflowFlags(popupLeft, centeredTop, wrapperRect.width, wrapperRect.height),
+                        };
+                    }
+                } else if (
+                    isHorizontalPosition
+                    && leftSpace < wrapperRect.width + spacingX
+                    && rightSpace < wrapperRect.width + spacingX
+                ) {
+                    const topFits = topSpace >= wrapperRect.height + spacingY;
+                    const bottomFits = bottomSpace >= wrapperRect.height + spacingY;
+                    if (topFits || bottomFits) {
+                        const fallbackSide = topFits && (!bottomFits || topSpace > bottomSpace) ? 'top' : 'bottom';
+                        const popupTop = fallbackSide === 'top'
+                            ? triggerRect.top - spacingY - wrapperRect.height
+                            : triggerRect.bottom + spacingY;
+                        const centeredLeft = middleX + crossSpacingX - wrapperRect.width / 2;
+                        if (fitsHorizontally(centeredLeft)) {
+                            return {
+                                position: fallbackSide,
+                                ...getOverflowFlags(centeredLeft, popupTop, wrapperRect.width, wrapperRect.height),
+                            };
+                        }
+
+                        const alignedLeft = triggerRect.left + crossSpacingX;
+                        const alignedRight = triggerRect.right + crossSpacingX - wrapperRect.width;
+                        const leftAlignedFits = fitsHorizontally(alignedLeft);
+                        const rightAlignedFits = fitsHorizontally(alignedRight);
+                        if (leftAlignedFits || rightAlignedFits) {
+                            const chooseLeft = leftAlignedFits && rightAlignedFits
+                                ? centeredLeft < visibleLeft
+                                : leftAlignedFits;
+                            return {
+                                position: `${fallbackSide}${chooseLeft ? 'Left' : 'Right'}`,
+                                ...getOverflowFlags(chooseLeft ? alignedLeft : alignedRight, popupTop, wrapperRect.width, wrapperRect.height),
+                            };
+                        }
+
+                        return {
+                            position: fallbackSide,
+                            ...getOverflowFlags(centeredLeft, popupTop, wrapperRect.width, wrapperRect.height),
+                        };
+                    }
+                }
+            }
+
             // 判断溢出 Judgment overflow
             // 上下方向 top and bottom
             if (this.isTB(position)) {

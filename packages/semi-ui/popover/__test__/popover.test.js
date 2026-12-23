@@ -2,6 +2,7 @@ import { clear } from 'jest-date-mock';
 import { BASE_CLASS_PREFIX } from '../../../semi-foundation/base/constants';
 
 import Popover from '../index';
+import Tooltip from '../../tooltip';
 import { Button } from '../../index';
 
 import { genAfterEach, genBeforeEach, mount, sleep } from '../../_test_/utils';
@@ -48,5 +49,25 @@ describe(`Popover`, () => {
 
         // check if popover has arrow icon or not
         expect(document.querySelectorAll(`.${BASE_CLASS_PREFIX}-popover-icon-arrow`).length === 0).toBeTruthy();
+    });
+
+    it(`updates the built-in arrow after placement fallback`, async () => {
+        const elem = mount(
+            <Popover trigger={'custom'} visible={true} content="content" showArrow position="bottom">
+                <Button>trigger</Button>
+            </Popover>
+        );
+        const tooltip = elem.find(Tooltip);
+        const getArrowPath = () => document.querySelector(
+            `.${BASE_CLASS_PREFIX}-popover-icon-arrow path`
+        ).getAttribute('d');
+
+        tooltip.instance().setState({ placement: 'right' });
+        elem.update();
+        expect(getArrowPath()).toContain('M0.5 0');
+
+        tooltip.instance().setState({ placement: 'bottom' });
+        elem.update();
+        expect(getArrowPath()).toContain('M0 0.5');
     });
 });
