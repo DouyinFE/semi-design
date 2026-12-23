@@ -553,6 +553,59 @@ describe(`Tooltip`, () => {
       expect(result.position).toBe('right');
     });
 
+    it(`does not offset the cross axis with numeric spacing`, () => {
+      const result = foundation.adjustPosIfNeed(
+        'bottomLeft',
+        {},
+        { left: 360, top: 362, right: 440, bottom: 398, width: 80, height: 36 },
+        { left: 0, top: 0, right: 320, bottom: 500, width: 320, height: 500 },
+        containerRect
+      );
+
+      expect(result.position).toBe('right');
+      expect(result.isHeightOverFlow).toBe(false);
+    });
+
+    it(`does not pin a viewport-only overflow on a scrolled page`, () => {
+      const scrolledContainerRect = {
+        ...containerRect,
+        top: -1000,
+        bottom: 1000,
+        height: 2000,
+      };
+      const result = foundation.adjustPosIfNeed(
+        'bottomLeft',
+        {},
+        { left: 360, top: 290, right: 440, bottom: 326, width: 80, height: 36 },
+        { left: 0, top: 0, right: 320, bottom: 640, width: 320, height: 640 },
+        scrolledContainerRect
+      );
+
+      expect(result.position).toBe('right');
+      expect(result.isHeightOverFlow).toBe(false);
+      expect(result.isWidthOverFlow).toBe(false);
+    });
+
+    it(`falls back to a side-aligned placement on a scrolled page`, () => {
+      const scrolledContainerRect = {
+        ...containerRect,
+        top: -1000,
+        bottom: 1000,
+        height: 2000,
+      };
+      const result = foundation.adjustPosIfNeed(
+        'bottomLeft',
+        {},
+        { left: 360, top: 30, right: 440, bottom: 66, width: 80, height: 36 },
+        { left: 0, top: 0, right: 320, bottom: 600, width: 320, height: 600 },
+        scrolledContainerRect
+      );
+
+      expect(result.position).toBe('rightTop');
+      expect(result.isHeightOverFlow).toBe(false);
+      expect(result.isWidthOverFlow).toBe(false);
+    });
+
     it(`keeps the resolved placement within bounds with unequal spacing`, () => {
       const triggerRect = {
         left: 360,
