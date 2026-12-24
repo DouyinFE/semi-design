@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 interface GetUuidShortOptions {
     prefix?: string;
     length?: number
@@ -24,6 +26,26 @@ function getUuidShort(options: GetUuidShortOptions = {}) {
     }
 
     return prefix ? `${prefix}-${randomId}` : randomId;
+}
+
+/**
+ * Gradient id that is safe for SSR hydration.
+ *
+ * The server and the first client render share an id derived from the colors, so the markup
+ * matches and differently colored icons do not share a gradient. After mount it is replaced
+ * with an instance-unique id.
+ */
+function useGradientId(prefix: string, fill?: string | string[]) {
+    const [id, setId] = useState(() => {
+        const colors = (typeof fill === 'string' ? [fill] : fill || []).join('-').replace(/[^\w-]/g, '_');
+        return colors ? `${prefix}-${colors}` : prefix;
+    });
+
+    useEffect(() => {
+        setId(getUuidShort({ prefix }));
+    }, [prefix]);
+
+    return id;
 }
 
 function getFillColor(fill: string | string[] | undefined, num: number) {
@@ -62,4 +84,4 @@ function getFillColor(fill: string | string[] | undefined, num: number) {
     ];
 }
 
-export { getUuidShort, getFillColor };
+export { getUuidShort, useGradientId, getFillColor };

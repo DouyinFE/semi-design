@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { convertIcon } from '../components/Icon';
-import { getFillColor, getUuidShort } from '../utils';
+import { getFillColor, useGradientId } from '../utils';
 
 function SvgComponent(props: React.SVGProps<SVGSVGElement>) {
     const { fill, ...rest } = props;
-    const id = getUuidShort({ prefix: 'semi-ai-image-level-3' });
+    const id = useGradientId('semi-ai-image-level-3', fill);
     const [stop1, stop2, stop3, stop4] = getFillColor(fill, 4);
     return (
         <svg
