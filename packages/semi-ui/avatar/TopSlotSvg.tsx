@@ -1,11 +1,16 @@
 import { getUuidShort } from '@douyinfe/semi-foundation/utils/uuid';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 
 
 
 const TopSlotSvg = ({ gradientStart, gradientEnd }: {gradientStart: string;gradientEnd: string})=> {
-    const id = getUuidShort();
+    // SSR and the first client render share an id derived from the colors, so hydration matches.
+    // After mount it is replaced with an instance-unique id.
+    const [id, setId] = useState(() => `semi-avatar-top-slot-${gradientStart}-${gradientEnd}`.replace(/[^\w-]/g, '_'));
+    useEffect(() => {
+        setId(getUuidShort());
+    }, []);
     return <svg xmlns="http://www.w3.org/2000/svg" width="51" height="52" viewBox="0 0 51 52" fill="none">
         <g filter="url(#filter0_d_6_2)">
             <path
