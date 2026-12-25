@@ -199,7 +199,7 @@ render(<Demo />)
 
 ### Crop box settings
 
-The crop box style can be customized through `cropperBoxStyle`, `cropperBoxClassName`. You can use `showResizeBox` to set whether to display the adjustment blocks at the corners of the crop box.
+The crop box style can be customized through `cropperBoxStyle`, `cropperBoxCls`. You can use `showResizeBox` to set whether to display the adjustment blocks at the corners of the crop box.
 
 ```jsx live=true dir=column noInline=true
 import { Cropper, Button, Switch } from '@douyinfe/semi-ui';
@@ -350,7 +350,7 @@ render(<Demo />)
 |-----|------|-----|------|
 | aspectRatio | Crop box width to height ratio | number | - |
 | className | className | string | - |
-| cropperBoxClassName | The class name passed to the crop box | string | - |
+| cropperBoxCls | The class name passed to the crop box | string | - |
 | cropperBoxStyle | The style passed to the crop box | CSSProperties | - |
 | defaultAspectRatio | Initial crop box ratio | number | 1 |
 | imgProps | Attributes passed to the source img element. onLoad runs after internal image initialization; crop positioning styles take precedence over supplied styles | object | - |
