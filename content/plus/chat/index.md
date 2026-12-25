@@ -1611,12 +1611,12 @@ render(DefaultChat);
 | bottomSlot | 底部插槽 | React.ReactNode | - |
 | canSend | 发送按钮是否可以发送。通常无需设置，由内部逻辑决定。如有设置，以此设置为准，v2.90.0 新增 | boolean |
 | chatBoxRenderConfig | chatBox 渲染配置 | ChatBoxRenderConfig | - |
-| chats | 受控对话列表 | Message | - |
+| chats | 受控对话列表 | Message[] | - |
 | className | 自定义类名 | string | - |
 | customMarkDownComponents | 自定义 markdown render， 透传给对话内容渲染的 MarkdownRender | MDXProps\['components'\]| - |
 | escapeHtml | 是否对用户消息中的 HTML 标签进行转义，防止被 Markdown 解析器当作 HTML 处理导致内容丢失 | boolean | true |
 | enableUpload | 是否启用上传, 自 v2.76.0 支持，支持 boolean 类型及对象类型，传入 boolean 类型将同时控制拖拽，点击上传按钮，在输入框中粘贴的上传行为，传入对象可分别设置，传入对象类型时未设置的项默认为 true | boolean \| { pasteUpload: boolean, clickUpload: boolean, dragUpload: boolean } | true |
-| hints | 提示信息 | string | - |
+| hints | 提示信息 | string[] | - |
 | hintCls | 提示区最外层样式类名 | string | - |
 | hintStyle | 提示区最外层样式 | CSSProperties | - |
 | inputBoxStyle | 输入框样式 | CSSProperties | - |
