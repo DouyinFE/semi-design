@@ -37,6 +37,8 @@ import type {
 import type { ValidateStatus } from '../_base/baseComponent';
 import { ShowTooltip } from '../typography';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -282,9 +284,11 @@ class Upload extends BaseComponent<UploadProps, UploadState> {
     });
 
     static FileCard = FileCard;
+    rootRef: RefObject<HTMLDivElement>;
 
     constructor(props: UploadProps) {
         super(props);
+        this.rootRef = React.createRef<HTMLDivElement>();
         this.state = {
             fileList: props.defaultFileList || [],
             replaceIdx: -1,
@@ -1181,7 +1185,18 @@ class Upload extends BaseComponent<UploadProps, UploadState> {
         const dirProps = directory ? { directory: 'directory', webkitdirectory: 'webkitdirectory' } : {};
 
         return (
-            <div className={uploadCls} style={style} x-prompt-pos={promptPosition} {...this.getDataAttr(rest)}>
+            <div
+                ref={this.rootRef}
+                className={uploadCls}
+                style={style}
+                x-prompt-pos={promptPosition}
+                aria-label={(this.props as any)['aria-label']}
+                aria-labelledby={(this.props as any)['aria-labelledby']}
+                aria-errormessage={(this.props as any)['aria-errormessage']}
+                aria-describedby={(this.props as any)['aria-describedby']}
+                aria-invalid={(this.props as any)['aria-invalid']}
+                {...this.getDataAttr(rest)}
+            >
                 <input
                     key={this.state.inputKey}
                     capture={capture}
@@ -1220,6 +1235,59 @@ class Upload extends BaseComponent<UploadProps, UploadState> {
                 ) : null}
                 {this.renderFileList()}
                 {this.renderCropperModal()}
+                <AgentComponent
+                    adapter={{
+                        type: 'upload',
+                        getElement: () => this.rootRef.current,
+                        getMeta: () => {
+                            const fallbackPrompt = !(this.props as any)['aria-labelledby'] && !(this.props as any)['aria-label']
+                                ? extractAgentText(this.props.prompt)
+                                : undefined;
+                            return {
+                                ...(fallbackPrompt ? { label: fallbackPrompt } : {}),
+                                disabled: Boolean(this.props.disabled),
+                            };
+                        },
+                        getState: () => ({
+                            count: this.state.fileList.length,
+                            uploading: this.state.fileList.some(f => f.status === 'uploading'),
+                            accept: this.props.accept || undefined,
+                            multiple: Boolean(this.props.multiple),
+                        }),
+                        getItems: () =>
+                            this.state.fileList.map(file => ({
+                                uid: file.uid,
+                                name: file.name,
+                                status: file.status,
+                                size: file.size,
+                            })),
+                        actions: {
+                            removeFile: {
+                                description: 'Remove an uploaded file by uid or name',
+                                execute: (params?: Record<string, any>) => {
+                                    if (this.props.disabled) {
+                                        throw new Error('Upload is disabled');
+                                    }
+                                    const target = params?.uid ?? params?.name;
+                                    const file = this.state.fileList.find(f => f.uid === target || f.name === target);
+                                    if (!file) {
+                                        throw new Error(`Uploaded file not found: ${String(target)}`);
+                                    }
+                                    this.foundation.handleRemove(file);
+                                },
+                            },
+                            clear: {
+                                description: 'Clear all uploaded files',
+                                execute: () => {
+                                    if (this.props.disabled) {
+                                        throw new Error('Upload is disabled');
+                                    }
+                                    this.foundation.handleClear();
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
     }

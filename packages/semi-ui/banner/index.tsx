@@ -12,6 +12,8 @@ import warning from '@douyinfe/semi-foundation/utils/warning';
 import BaseComponent from '../_base/baseComponent';
 import LocaleConsumer from '../locale/localeConsumer';
 import { Locale } from '../locale/interface';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 const types = strings.TYPE;
@@ -60,6 +62,7 @@ export default class Banner extends BaseComponent<BannerProps, BannerState> {
     };
 
     foundation: BannerFoundation;
+    rootRef = React.createRef<HTMLDivElement>();
 
     constructor(props: BannerProps) {
         super(props);
@@ -117,6 +120,7 @@ export default class Banner extends BaseComponent<BannerProps, BannerState> {
                         type="tertiary"
                         // a hand-written locale from an older version has no Banner section
                         aria-label={locale?.close}
+                        data-agent-ignore="true"
                     />
                 )}
             </LocaleConsumer>
@@ -160,7 +164,7 @@ export default class Banner extends BaseComponent<BannerProps, BannerState> {
             [`${prefixCls}-bordered`]: !fullMode && bordered,
         });
         const banner = visible ? (
-            <div className={wrapper} style={style} role="alert" {...this.getDataAttr(this.props)}>
+            <div ref={this.rootRef} className={wrapper} style={style} role="alert" {...this.getDataAttr(this.props)}>
                 <div className={`${prefixCls}-content-wrapper`}>
                     <div className={`${prefixCls}-content`}>
                         {this.renderIcon()}
@@ -172,6 +176,32 @@ export default class Banner extends BaseComponent<BannerProps, BannerState> {
                     {this.renderCloser()}
                 </div>
                 {children || children === 0 ? <div className={`${prefixCls}-extra`} x-semi-prop="children">{children}</div> : null}
+                <AgentComponent
+                    adapter={{
+                        type: 'banner',
+                        getElement: () => this.rootRef.current,
+                        getMeta: () => ({
+                            label: extractAgentText(this.props.title) || undefined,
+                        }),
+                        getState: () => ({
+                            type: this.props.type,
+                            title: extractAgentText(this.props.title),
+                            description: extractAgentText(this.props.description),
+                            closable: this.props.closeIcon !== null,
+                        }),
+                        actions:
+                            this.props.closeIcon !== null
+                                ? {
+                                    close: {
+                                        description: 'Dismiss the banner',
+                                        execute: () => {
+                                            this.remove(createSyntheticAgentEvent(this.rootRef.current) as any);
+                                        },
+                                    },
+                                }
+                                : undefined,
+                    }}
+                />
             </div>
         ) : null;
         return banner;

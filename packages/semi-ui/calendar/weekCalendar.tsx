@@ -11,6 +11,7 @@ import TimeCol from './timeCol';
 import { isEqual } from 'lodash';
 import { calcRowHeight } from '@douyinfe/semi-foundation/calendar/eventUtil';
 import type { WeekCalendarProps } from './interface';
+import { CalendarAgentBridge } from './agentBridge';
 
 import '@douyinfe/semi-foundation/calendar/calendar.scss';
 import { Locale } from '../locale/interface';
@@ -276,6 +277,14 @@ export default class WeekCalendar extends BaseComponent<WeekCalendarProps, WeekC
                                 {this.renderDayGrid()}
                             </div>
                         </div>
+                        <CalendarAgentBridge
+                            getElement={() => this.dom.current}
+                            mode={this.props.mode}
+                            displayValue={this.props.displayValue}
+                            events={this.props.events}
+                            header={this.props.header}
+                            onClick={this.props.onClick}
+                        />
                     </div>
                 )}
             </LocaleConsumer>

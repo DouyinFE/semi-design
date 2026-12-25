@@ -9,6 +9,8 @@ import ItemFoundation, { Item, ScrollItemAdapter } from '@douyinfe/semi-foundati
 import animatedScrollTo from '@douyinfe/semi-foundation/scrollList/scrollTo';
 import isElement from '@douyinfe/semi-foundation/utils/isElement';
 import { Motion } from '../_base/base';
+import { AgentComponent } from '@ui-connect/core';
+import { toAgentSerializable } from '../_utils/agent';
 
 const msPerFrame = 1000 / 60;
 const blankReg = /^\s*$/;
@@ -479,6 +481,7 @@ export default class ScrollItem<T extends Item> extends BaseComponent<ScrollItem
                 >
                     {inner}
                 </ul>
+                {this.renderAgentBridge()}
             </div>
         );
     };
@@ -533,9 +536,64 @@ export default class ScrollItem<T extends Item> extends BaseComponent<ScrollItem
                         {appendList}
                     </ul>
                 </div>
+                {this.renderAgentBridge()}
             </div>
         );
     };
+
+    renderAgentBridge = () => (
+        <AgentComponent
+            adapter={{
+                type: 'scroll-list',
+                getElement: () => this.wrapper,
+                getMeta: () => ({
+                    label: this.props['aria-label'] || (this.props.type != null ? String(this.props.type) : undefined),
+                }),
+                getState: () => {
+                    const list = this.props.list || [];
+                    const selectedIndex = this.props.selectedIndex ?? 0;
+                    const current = list[selectedIndex];
+                    return {
+                        selectedIndex,
+                        selectedValue: current ? toAgentSerializable(current.value) : null,
+                        count: list.length,
+                    };
+                },
+                getItems: () =>
+                    (this.props.list || []).map((item, index) => ({
+                        index,
+                        value: toAgentSerializable(item.value),
+                        text: item.text ?? String(item.value ?? ''),
+                        disabled: Boolean(item.disabled),
+                        selected: index === this.props.selectedIndex,
+                    })),
+                actions: {
+                    select: {
+                        description: 'Select an item by index, value, or text',
+                        execute: (params?: Record<string, any>) => {
+                            const list = this.props.list || [];
+                            let targetItem: T | undefined;
+                            if (typeof params?.index === 'number') {
+                                targetItem = list[params.index];
+                            } else {
+                                const target = params?.value ?? params?.text;
+                                targetItem = list.find(
+                                    item => item.value === target || item.text === target || String(item.value) === String(target)
+                                );
+                            }
+                            if (!targetItem) {
+                                throw new Error(`ScrollList item not found: ${JSON.stringify(params)}`);
+                            }
+                            if (targetItem.disabled) {
+                                throw new Error('ScrollList item is disabled');
+                            }
+                            this.props.onSelect?.(targetItem);
+                        },
+                    },
+                },
+            }}
+        />
+    );
 
     render() {
         return this.isWheelMode() ? this.renderInfiniteList() : this.renderNormalList();

@@ -21,6 +21,8 @@ import { RenderItemProps, Sortable } from '../_sortable';
 import { verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { FixedSizeList as VirtualList, ListChildComponentProps } from 'react-window';
 import AutoSizer from '../tree/autoSizer';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText, toAgentSerializable } from '../_utils/agent';
 
 export interface DataItem extends BasicDataItem {
     label?: React.ReactNode;
@@ -53,7 +55,7 @@ export interface RenderSelectedItemProps extends DataItem {
     /**
      * The full path of the node in treeList mode (only available when showPath is true)
      */
-    fullPath?: Array<FullPathItem>;
+    fullPath?: Array<FullPathItem>
 }
 
 export interface EmptyContent {
@@ -126,7 +128,7 @@ export interface PaginationProps {
     /** Number of items per page */
     pageSize?: number;
     /** Callback when page changes */
-    onPageChange?: (currentPage: number) => void;
+    onPageChange?: (currentPage: number) => void
 }
 
 export interface ResolvedDataItem extends DataItem {
@@ -152,7 +154,7 @@ interface HeaderConfig {
     showButton: boolean;
     num: number;
     allChecked?: boolean;
-    leafOnlyNum?: number;
+    leafOnlyNum?: number
 }
 
 type SourceHeaderProps = {
@@ -160,7 +162,7 @@ type SourceHeaderProps = {
     showButton: boolean;
     allChecked: boolean;
     onAllClick: () => void;
-    leafOnlyNum?: number;
+    leafOnlyNum?: number
 }
 
 type SelectedHeaderProps = {
@@ -174,7 +176,7 @@ export interface TransferState {
     selectedItems: Map<number | string, ResolvedDataItem>;
     searchResult: Set<number | string>;
     inputValue: string;
-    leftCurrentPage: number;
+    leftCurrentPage: number
 }
 
 export interface TransferProps {
@@ -262,9 +264,11 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
     };
 
     _treeRef: Tree = null;
+    rootRef: React.RefObject<HTMLDivElement>;
 
     constructor(props: TransferProps) {
         super(props);
+        this.rootRef = React.createRef();
         const { defaultValue = [], type, pagination } = props;
         const dataSource = type === strings.TYPE_TREE_TO_LIST ? props.treeProps?.treeData ?? props.dataSource : props.dataSource;
         this.foundation = new TransferFoundation<TransferProps, TransferState>(this.adapter);
@@ -401,6 +405,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                     disabled={disabled}
                     onChange={this.onInputChange}
                     {...inputProps}
+                    data-agent-ignore="true"
                 />
             </div>
         );
@@ -436,6 +441,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                         size="small"
                         className={`${prefixCls}-header-all`}
                         onClick={onAllClick}
+                        data-agent-ignore="true"
                     >
                         {allContent}
                     </Button>
@@ -464,6 +470,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                 role="listitem"
                 onChange={() => this.onSelectOrRemove(item)}
                 x-semi-children-alias={`dataSource[${index}].label`}
+                data-agent-ignore="true"
             >
                 {item.label}
             </Checkbox>
@@ -565,6 +572,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                                     currentPage={currentPage}
                                     pageSize={pageSize}
                                     onPageChange={this.handleLeftPageChange}
+                                    data-agent-ignore="true"
                                 />
                             </div>
                         )}
@@ -640,6 +648,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                 style={{ flex: 1, overflow: 'overlay' }}
                 onChange={onChange}
                 {...restTreeProps}
+                data-agent-ignore="true"
             />
         );
     }
@@ -894,9 +903,126 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
         return (
             <LocaleConsumer componentName="Transfer">
                 {(locale: Locale['Transfer']) => (
-                    <div className={transferCls} style={style} {...this.getDataAttr(rest)}>
+                    <div
+                        ref={this.rootRef}
+                        className={transferCls}
+                        style={style}
+                        aria-label={(this.props as any)['aria-label']}
+                        aria-labelledby={(this.props as any)['aria-labelledby']}
+                        aria-errormessage={(this.props as any)['aria-errormessage']}
+                        aria-describedby={(this.props as any)['aria-describedby']}
+                        aria-invalid={(this.props as any)['aria-invalid']}
+                        {...this.getDataAttr(rest)}
+                    >
                         {this.renderLeft(locale)}
                         {this.renderRight(locale)}
+                        <AgentComponent
+                            adapter={{
+                                type: 'transfer',
+                                getElement: () => this.rootRef.current,
+                                getMeta: () => ({
+                                    disabled: Boolean(this.props.disabled),
+                                }),
+                                getState: () => {
+                                    const { values } = this.foundation.getValuesAndItemsFromMap(this.state.selectedItems);
+                                    return {
+                                        selectedValues: toAgentSerializable(values),
+                                        selectedKeys: Array.from(this.state.selectedItems.keys()),
+                                        totalCount: this.state.data.length,
+                                    };
+                                },
+                                getItems: () =>
+                                    this.state.data.map(item => ({
+                                        key: item.key,
+                                        value: toAgentSerializable(item.value),
+                                        label: extractAgentText(item.label),
+                                        selected: this.state.selectedItems.has(item.key),
+                                        disabled: Boolean(item.disabled),
+                                    })),
+                                actions: {
+                                    select: {
+                                        description: 'Select item(s) by key, value, or label',
+                                        execute: (params?: Record<string, any>) => {
+                                            if (this.props.disabled) {
+                                                throw new Error('Transfer is disabled');
+                                            }
+                                            const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
+                                            const targets = Array.isArray(raw) ? raw : [raw];
+                                            for (const target of targets) {
+                                                const item = this.state.data.find(
+                                                    d => d.key === target || d.value === target || extractAgentText(d.label) === target
+                                                );
+                                                if (!item) {
+                                                    throw new Error(`Transfer item not found: ${String(target)}`);
+                                                }
+                                                if (item.disabled) {
+                                                    throw new Error(`Transfer item is disabled: ${String(target)}`);
+                                                }
+                                                if (!this.state.selectedItems.has(item.key)) {
+                                                    this.foundation.handleSelectOrRemove(item);
+                                                }
+                                            }
+                                        },
+                                    },
+                                    deselect: {
+                                        description: 'Deselect item(s) by key, value, or label',
+                                        execute: (params?: Record<string, any>) => {
+                                            if (this.props.disabled) {
+                                                throw new Error('Transfer is disabled');
+                                            }
+                                            const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
+                                            const targets = Array.isArray(raw) ? raw : [raw];
+                                            for (const target of targets) {
+                                                const item = this.state.data.find(
+                                                    d => d.key === target || d.value === target || extractAgentText(d.label) === target
+                                                );
+                                                if (!item) {
+                                                    throw new Error(`Transfer item not found: ${String(target)}`);
+                                                }
+                                                if (this.state.selectedItems.has(item.key)) {
+                                                    this.foundation.handleSelectOrRemove(item);
+                                                }
+                                            }
+                                        },
+                                    },
+                                    setValue: {
+                                        description: 'Replace selected values with the given array',
+                                        execute: (params?: Record<string, any>) => {
+                                            if (this.props.disabled) {
+                                                throw new Error('Transfer is disabled');
+                                            }
+                                            const raw = params?.values ?? params?.value;
+                                            const targets = Array.isArray(raw) ? raw : [];
+                                            const resolvedValues = targets.map(target => {
+                                                const item = this.state.data.find(
+                                                    d => d.key === target || d.value === target || extractAgentText(d.label) === target
+                                                );
+                                                return item ? item.value : target;
+                                            });
+                                            this.foundation.handleSelect(resolvedValues);
+                                        },
+                                    },
+                                    selectAll: {
+                                        description: 'Select all available items',
+                                        execute: () => {
+                                            if (this.props.disabled) {
+                                                throw new Error('Transfer is disabled');
+                                            }
+                                            this.foundation.handleAll(true);
+                                        },
+                                    },
+                                    clear: {
+                                        description: 'Clear all selected items',
+                                        execute: () => {
+                                            if (this.props.disabled) {
+                                                throw new Error('Transfer is disabled');
+                                            }
+                                            this.foundation.handleClear();
+                                        },
+                                    },
+                                },
+                            }}
+                        />
                     </div>
                 )}
             </LocaleConsumer>

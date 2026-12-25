@@ -16,6 +16,8 @@ import { isNaN, isString, noop } from 'lodash';
 import { ArrayElement } from '../_base/base';
 import LocaleConsumer from '../locale/localeConsumer';
 import { Locale } from '../locale/interface';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 export interface ScientificNotationConfig {
     /** Number of digits threshold to trigger scientific notation display */
@@ -245,6 +247,7 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
     }
 
     inputNode: HTMLInputElement;
+    wrapperRef: React.RefObject<HTMLDivElement>;
     clickUpOrDown: boolean;
     cursorStart!: number;
     cursorEnd!: number;
@@ -256,6 +259,7 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
         super(props);
         this.foundation = new InputNumberFoundation(this.adapter);
         this.inputNode = null;
+        this.wrapperRef = React.createRef();
         this.clickUpOrDown = false;
 
         // Initialize state with formatted value to ensure formatter is applied on first render.
@@ -569,6 +573,7 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
 
         const input = (
             <div
+                ref={this.wrapperRef}
                 className={inputNumberCls}
                 style={style}
                 onMouseMove={e => this.handleInputMouseMove(e)}
@@ -577,6 +582,7 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
             >
                 <Input
                     role="spinbutton"
+                    data-agent-ignore="true"
                     {...ariaProps}
                     {...rest}
                     size={size}
@@ -592,6 +598,59 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                 {(hideButtons || innerButtons) ? null : (
                     buttons
                 )}
+                <AgentComponent
+                    adapter={{
+                        type: 'input-number',
+                        getElement: () => this.wrapperRef.current || this.inputNode,
+                        getMeta: () => ({
+                            label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
+                            disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+                        }),
+                        getState: () => ({
+                            value: this.state.number ?? (this.state.value === '' ? null : this.state.value),
+                            ...(this.props.min !== -Infinity && this.props.min !== undefined ? { min: this.props.min } : {}),
+                            ...(this.props.max !== Infinity && this.props.max !== undefined ? { max: this.props.max } : {}),
+                        }),
+                        actions: {
+                            setValue: {
+                                description: 'Set the numeric value',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: {
+                                        value: { type: 'number' },
+                                    },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                                        throw new Error('InputNumber is disabled or read-only.');
+                                    }
+                                    const nextStr = input.value === null || input.value === undefined ? '' : String(input.value);
+                                    const syntheticEvent = {
+                                        target: { value: nextStr },
+                                        currentTarget: { value: nextStr },
+                                    } as React.ChangeEvent<HTMLInputElement>;
+                                    this.foundation.handleInputChange(nextStr, syntheticEvent);
+                                    this.foundation.handleInputBlur(syntheticEvent as unknown as React.FocusEvent<HTMLInputElement>);
+                                },
+                            },
+                            clear: {
+                                description: 'Clear the numeric value',
+                                execute: () => {
+                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                                        throw new Error('InputNumber is disabled or read-only.');
+                                    }
+                                    const syntheticEvent = {
+                                        target: { value: '' },
+                                        currentTarget: { value: '' },
+                                    } as React.ChangeEvent<HTMLInputElement>;
+                                    this.foundation.handleInputChange('', syntheticEvent);
+                                    this.foundation.handleInputBlur(syntheticEvent as unknown as React.FocusEvent<HTMLInputElement>);
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
         return input;

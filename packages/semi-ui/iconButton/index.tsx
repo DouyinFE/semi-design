@@ -164,7 +164,7 @@ class IconButton extends PureComponent<IconButtonProps> {
             [`${prefixCls}-loading`]: loading,
         });
         return (
-            <Button {...otherProps} className={iconBtnCls} theme={theme} style={style}>
+            <Button {...otherProps} loading={loading} className={iconBtnCls} theme={theme} style={style}>
                 {finalChildren}
             </Button>
         );

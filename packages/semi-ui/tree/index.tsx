@@ -43,6 +43,8 @@ import {
 } from './interface';
 import CheckboxGroup from '../checkbox/checkboxGroup';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText, toAgentSerializable } from '../_utils/agent';
 
 export * from './interface';
 export type { AutoSizerProps } from './autoSizer';
@@ -150,6 +152,7 @@ class Tree extends BaseComponent<TreeProps, TreeState> {
 
     static TreeNode: typeof TreeNode;
     inputRef: React.RefObject<typeof Input>;
+    rootRef: React.RefObject<HTMLDivElement>;
     dragNode: any;
     context: ContextValue;
     virtualizedListRef: React.RefObject<any>;
@@ -183,6 +186,7 @@ class Tree extends BaseComponent<TreeProps, TreeState> {
             dropPosition: null,
         };
         this.inputRef = React.createRef();
+        this.rootRef = React.createRef();
         this.foundation = new TreeFoundation(this.adapter);
         this.dragNode = null;
         this.virtualizedListRef = React.createRef();
@@ -644,6 +648,7 @@ class Tree extends BaseComponent<TreeProps, TreeState> {
                                 aria-label='Filter Tree'
                                 ref={this.inputRef as any}
                                 {...inputProps}
+                                data-agent-ignore="true"
                             />
                         );
                     }}
@@ -874,16 +879,155 @@ class Tree extends BaseComponent<TreeProps, TreeState> {
                     labelEllipsis: typeof labelEllipsis === 'undefined' ? virtualize : labelEllipsis,
                 }}
             >
-                <div aria-label={this.props['aria-label']} className={wrapperCls} style={style} {...this.getDataAttr(rest)}>
+                <div ref={this.rootRef} aria-label={this.props['aria-label']} className={wrapperCls} style={style} {...this.getDataAttr(rest)}>
                     {filterTreeNode ? this.renderInput() : null}
                     <div className={listCls} {...ariaAttr}>
                         {noData ? this.renderEmpty() : (multiple ?
-                            (<CheckboxGroup value={Array.from(checkRelation === 'related' ? checkedKeys : realCheckedKeys)}>
+                            (<CheckboxGroup value={Array.from(checkRelation === 'related' ? checkedKeys : realCheckedKeys)} data-agent-ignore="true">
                                 {this.renderNodeList()}
                             </CheckboxGroup>) :
                             this.renderNodeList()
                         )}
                     </div>
+                    <AgentComponent
+                        adapter={{
+                            type: 'tree',
+                            getElement: () => this.rootRef.current,
+                            getMeta: () => ({
+                                label: this.props['aria-label'] || undefined,
+                                disabled: Boolean(this.props.disabled),
+                            }),
+                            getState: () => {
+                                const { selectedKeys, checkedKeys, realCheckedKeys, expandedKeys } = this.state;
+                                const { multiple, checkRelation } = this.props;
+                                return {
+                                    multiple: Boolean(multiple),
+                                    selectedKeys: selectedKeys || [],
+                                    checkedKeys: multiple
+                                        ? Array.from(checkRelation === 'related' ? (checkedKeys || []) : (realCheckedKeys || []))
+                                        : [],
+                                    expandedKeys: Array.from(expandedKeys || []),
+                                };
+                            },
+                            getItems: () => {
+                                const { keyEntities, expandedKeys, selectedKeys, checkedKeys, realCheckedKeys } = this.state;
+                                const { checkRelation } = this.props;
+                                const activeChecked = checkRelation === 'related' ? checkedKeys : realCheckedKeys;
+                                return Object.values(keyEntities || {}).map((entity: any) => ({
+                                    key: entity.key,
+                                    value: toAgentSerializable(entity.data?.value),
+                                    label: extractAgentText(entity.data?.label),
+                                    disabled: Boolean(entity.data?.disabled),
+                                    expanded: Boolean(expandedKeys?.has(entity.key)),
+                                    selected: (selectedKeys || []).includes(entity.key),
+                                    checked: Boolean(activeChecked?.has(entity.key)),
+                                }));
+                            },
+                            actions: {
+                                select: {
+                                    description: 'Select or toggle a tree node by key, value, or label',
+                                    execute: (params?: Record<string, any>) => {
+                                        if (this.props.disabled) {
+                                            throw new Error('Tree is disabled');
+                                        }
+                                        const target = params?.key ?? params?.value ?? params?.label;
+                                        const entities = Object.values(this.state.keyEntities || {}) as any[];
+                                        const entity =
+                                            (typeof target === 'string' ? this.state.keyEntities[target] : null) ||
+                                            entities.find(
+                                                e =>
+                                                    e.key === target ||
+                                                    e.data?.value === target ||
+                                                    extractAgentText(e.data?.label) === target
+                                            );
+                                        if (!entity) {
+                                            throw new Error(`Tree node not found: ${String(target)}`);
+                                        }
+                                        const treeNode: any = {
+                                            ...entity.data,
+                                            eventKey: entity.key,
+                                            pos: entity.pos,
+                                            data: entity.data,
+                                        };
+                                        this.foundation.handleNodeSelect(
+                                            createSyntheticAgentEvent(this.rootRef.current) as any,
+                                            treeNode
+                                        );
+                                    },
+                                },
+                                expand: {
+                                    description: 'Expand a tree node by key, value, or label',
+                                    execute: (params?: Record<string, any>) => {
+                                        const target = params?.key ?? params?.value ?? params?.label;
+                                        const entities = Object.values(this.state.keyEntities || {}) as any[];
+                                        const entity =
+                                            (typeof target === 'string' ? this.state.keyEntities[target] : null) ||
+                                            entities.find(
+                                                e =>
+                                                    e.key === target ||
+                                                    e.data?.value === target ||
+                                                    extractAgentText(e.data?.label) === target
+                                            );
+                                        if (!entity) {
+                                            throw new Error(`Tree node not found: ${String(target)}`);
+                                        }
+                                        if (!this.state.expandedKeys?.has(entity.key)) {
+                                            const treeNode: any = {
+                                                ...entity.data,
+                                                eventKey: entity.key,
+                                                pos: entity.pos,
+                                                data: entity.data,
+                                            };
+                                            this.foundation.handleNodeExpand(
+                                                createSyntheticAgentEvent(this.rootRef.current) as any,
+                                                treeNode
+                                            );
+                                        }
+                                    },
+                                },
+                                collapse: {
+                                    description: 'Collapse an expanded tree node by key, value, or label',
+                                    execute: (params?: Record<string, any>) => {
+                                        const target = params?.key ?? params?.value ?? params?.label;
+                                        const entities = Object.values(this.state.keyEntities || {}) as any[];
+                                        const entity =
+                                            (typeof target === 'string' ? this.state.keyEntities[target] : null) ||
+                                            entities.find(
+                                                e =>
+                                                    e.key === target ||
+                                                    e.data?.value === target ||
+                                                    extractAgentText(e.data?.label) === target
+                                            );
+                                        if (!entity) {
+                                            throw new Error(`Tree node not found: ${String(target)}`);
+                                        }
+                                        if (this.state.expandedKeys?.has(entity.key)) {
+                                            const treeNode: any = {
+                                                ...entity.data,
+                                                eventKey: entity.key,
+                                                pos: entity.pos,
+                                                data: entity.data,
+                                            };
+                                            this.foundation.handleNodeExpand(
+                                                createSyntheticAgentEvent(this.rootRef.current) as any,
+                                                treeNode
+                                            );
+                                        }
+                                    },
+                                },
+                                ...(filterTreeNode
+                                    ? {
+                                        search: {
+                                            description: 'Filter tree nodes by search text',
+                                            execute: (params?: Record<string, any>) => {
+                                                this.search(String(params?.value ?? params?.query ?? ''));
+                                            },
+                                        },
+                                    }
+                                    : {}),
+                            },
+                        }}
+                    />
                 </div>
             </TreeContext.Provider>
         );

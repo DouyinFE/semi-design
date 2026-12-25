@@ -13,6 +13,8 @@ import BreadcrumbItem, { RouteProps, BreadcrumbItemInfo } from './item';
 import BreadContext from './bread-context';
 import { TooltipProps } from '../tooltip';
 import { IconMore } from '@douyinfe/semi-icons';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 
 const clsPrefix = cssClasses.PREFIX;
 
@@ -95,8 +97,11 @@ class Breadcrumb extends BaseComponent<BreadcrumbProps, BreadcrumbState> {
         'aria-label': 'Breadcrumb'
     };
 
+    rootRef: React.RefObject<HTMLElement>;
+
     constructor(props: BreadcrumbProps) {
         super(props);
+        this.rootRef = React.createRef();
         this.foundation = new BreadcrumbFoundation(this.adapter);
         this.state = {
             isCollapsed: true,
@@ -289,9 +294,86 @@ class Breadcrumb extends BaseComponent<BreadcrumbProps, BreadcrumbState> {
                     separator,
                 }}
             >
-                <nav aria-label={this.props['aria-label']} className={sizeCls} style={style} {...this.getDataAttr(this.props)}>
+                <nav ref={this.rootRef} aria-label={this.props['aria-label']} className={sizeCls} style={style} {...this.getDataAttr(this.props)}>
                     {breadcrumbs}
                 </nav>
+                <AgentComponent
+                    adapter={{
+                        type: 'breadcrumb',
+                        getElement: () => this.rootRef.current,
+                        getMeta: () => ({
+                            label: this.props['aria-label'] || 'Breadcrumb',
+                        }),
+                        getState: () => ({
+                            collapsed: Boolean(this.state.isCollapsed),
+                        }),
+                        getItems: () => {
+                            const { routes, children, activeIndex } = this.props;
+                            if (routes && routes.length > 0) {
+                                const gen = this.foundation.genRoutes(routes);
+                                return gen.map((route: RouteProps, index: number) => ({
+                                    index,
+                                    name: extractAgentText(route.name),
+                                    path: route.path,
+                                    href: route.href,
+                                    active: activeIndex !== undefined ? activeIndex === index : index === gen.length - 1,
+                                }));
+                            }
+                            const childArr = React.Children.toArray(children);
+                            return childArr.map((child: any, index: number) => ({
+                                index,
+                                name: React.isValidElement(child)
+                                    ? extractAgentText((child.props as any)?.children ?? (child.props as any)?.name)
+                                    : extractAgentText(child),
+                                href: React.isValidElement(child) ? (child.props as any)?.href : undefined,
+                                active: activeIndex !== undefined ? activeIndex === index : index === childArr.length - 1,
+                            }));
+                        },
+                        actions: {
+                            clickItem: {
+                                description: 'Click a breadcrumb item by index, name, or path',
+                                execute: (params?: Record<string, any>) => {
+                                    const { routes, children } = this.props;
+                                    const evt = createSyntheticAgentEvent(this.rootRef.current) as any;
+                                    if (routes && routes.length > 0) {
+                                        const gen = this.foundation.genRoutes(routes);
+                                        const idx =
+                                            typeof params?.index === 'number'
+                                                ? params.index
+                                                : gen.findIndex(
+                                                    (r: RouteProps) =>
+                                                        r.path === params?.path ||
+                                                        r.href === params?.href ||
+                                                        extractAgentText(r.name) === (params?.name ?? params?.label)
+                                                );
+                                        if (idx < 0 || idx >= gen.length) {
+                                            throw new Error(`Breadcrumb item not found: ${JSON.stringify(params)}`);
+                                        }
+                                        const targetRoute = gen[idx];
+                                        this.onClick(targetRoute._origin ?? targetRoute, evt);
+                                        return;
+                                    }
+                                    const childArr = React.Children.toArray(children);
+                                    const idx =
+                                        typeof params?.index === 'number'
+                                            ? params.index
+                                            : childArr.findIndex((child: any) =>
+                                                React.isValidElement(child) &&
+                                                (extractAgentText((child.props as any)?.children) === (params?.name ?? params?.label) ||
+                                                    (child.props as any)?.href === params?.href)
+                                            );
+                                    if (idx < 0 || idx >= childArr.length) {
+                                        throw new Error(`Breadcrumb item not found: ${JSON.stringify(params)}`);
+                                    }
+                                    const targetChild: any = childArr[idx];
+                                    const props = React.isValidElement(targetChild) ? (targetChild.props as any) : {};
+                                    props.onClick?.(evt);
+                                    this.onClick({ name: extractAgentText(props.children), href: props.href }, evt);
+                                },
+                            },
+                        },
+                    }}
+                />
             </BreadContext.Provider>
         );
     }
