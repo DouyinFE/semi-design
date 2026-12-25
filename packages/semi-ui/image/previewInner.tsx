@@ -13,6 +13,8 @@ import PreviewImage from "./previewImage";
 import PreviewInnerFoundation, { PreviewInnerAdapter, RatioType } from "@douyinfe/semi-foundation/image/previewInnerFoundation";
 import { PreviewContext, PreviewContextProps } from "./previewContext";
 import { getScrollbarWidth } from "../_utils";
+import { AgentComponent } from "@ui-connect/core";
+import { createSyntheticAgentEvent, extractAgentText } from "../_utils/agent";
 import ReactDOM from "react-dom";
 
 const prefixCls = cssClasses.PREFIX;
@@ -496,6 +498,50 @@ export default class PreviewInner extends BaseComponent<PreviewInnerProps, Previ
                         onRotate={this.handleRotateImage}
                         onAdjustRatio={this.handleAdjustRatio}
                         renderPreviewMenu={renderPreviewMenu}
+                    />
+                    <AgentComponent
+                        adapter={{
+                            type: 'image-preview',
+                            getElement: () => this.imageWrapRef as unknown as HTMLElement | null,
+                            getMeta: () => ({
+                                label: extractAgentText(previewTitle) || 'Image preview',
+                                modal: true,
+                            }),
+                            getState: () => ({
+                                visible: Boolean(visible),
+                                currentIndex,
+                                total,
+                                src: imgSrc[currentIndex] || null,
+                                zoom: Math.round(zoom * 100),
+                                rotation,
+                            }),
+                            actions: {
+                                next: {
+                                    description: 'View next image',
+                                    execute: () => {
+                                        if (!showNext) {
+                                            throw new Error('No next image available');
+                                        }
+                                        this.handleSwitchImage('next');
+                                    },
+                                },
+                                prev: {
+                                    description: 'View previous image',
+                                    execute: () => {
+                                        if (!showPrev) {
+                                            throw new Error('No previous image available');
+                                        }
+                                        this.handleSwitchImage('prev');
+                                    },
+                                },
+                                close: {
+                                    description: 'Close image preview',
+                                    execute: () => {
+                                        this.handlePreviewClose(createSyntheticAgentEvent(this.imageWrapRef as any) as any);
+                                    },
+                                },
+                            },
+                        }}
                     />
                 </div>
             </Portal>

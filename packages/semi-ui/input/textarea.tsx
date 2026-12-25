@@ -10,6 +10,7 @@ import type { DebouncedFunc } from 'lodash';
 import { IconClear } from '@douyinfe/semi-icons';
 import ResizeObserver, { ResizeEntry } from '../resizeObserver';
 import type { CSSProperties } from 'react';
+import { AgentComponent } from '@ui-connect/core';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -156,6 +157,7 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
 
     focusing: boolean;
     libRef: React.RefObject<HTMLInputElement>;
+    wrapperRef: React.RefObject<HTMLDivElement>;
     foundation: TextAreaFoundation;
     throttledResizeTextarea: DebouncedFunc<typeof this.foundation.resizeTextarea>;
     throttledNotifyNativeResize: DebouncedFunc<(entries: ResizeEntry[]) => void>;
@@ -182,6 +184,7 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
         this.lineNumberResizeObserver = null;
 
         this.libRef = React.createRef<HTMLInputElement>();
+        this.wrapperRef = React.createRef<HTMLDivElement>();
         this.lineNumberRef = React.createRef<HTMLDivElement>();
         this.throttledResizeTextarea = throttle(this.foundation.resizeTextarea, 10);
         this.throttledNotifyNativeResize = throttle(this.handleNativeResize, 10);
@@ -605,6 +608,7 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
 
         return (
             <div
+                ref={this.wrapperRef}
                 className={wrapperCls}
                 style={style}
                 onMouseEnter={e => this.foundation.handleMouseEnter(e)}
@@ -641,6 +645,55 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
                 )}
                 {this.renderClearBtn()}
                 {this.renderCounter()}
+                <AgentComponent
+                    adapter={{
+                        type: 'textarea',
+                        getElement: () => this.wrapperRef.current || (this.libRef.current as unknown as Element | null),
+                        getMeta: () => ({
+                            label: this.props['aria-label'],
+                            disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+                        }),
+                        getState: () => ({
+                            value: this.state.value === null || this.state.value === undefined ? '' : String(this.state.value),
+                        }),
+                        actions: {
+                            setValue: {
+                                description: 'Set the text content of this textarea',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: {
+                                        value: { type: 'string' },
+                                    },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                                        throw new Error('TextArea is disabled or read-only.');
+                                    }
+                                    const nextValue = input.value === undefined || input.value === null ? '' : String(input.value);
+                                    const syntheticEvent = {
+                                        target: { value: nextValue },
+                                        currentTarget: { value: nextValue },
+                                    } as React.ChangeEvent<HTMLTextAreaElement>;
+                                    this.foundation.handleChange(nextValue, syntheticEvent);
+                                },
+                            },
+                            clear: {
+                                description: 'Clear the textarea content',
+                                execute: () => {
+                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                                        throw new Error('TextArea is disabled or read-only.');
+                                    }
+                                    const syntheticEvent = {
+                                        target: { value: '' },
+                                        currentTarget: { value: '' },
+                                    } as React.ChangeEvent<HTMLTextAreaElement>;
+                                    this.foundation.handleChange('', syntheticEvent);
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
     }

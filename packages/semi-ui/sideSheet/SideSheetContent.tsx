@@ -7,6 +7,8 @@ import { noop } from 'lodash';
 import { IconClose } from '@douyinfe/semi-icons';
 import { SideSheetProps } from "@douyinfe/semi-foundation/sideSheet/sideSheetFoundation";
 import getDataAttr from '@douyinfe/semi-foundation/utils/getDataAttr';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -78,6 +80,8 @@ export default class SideSheetContent extends React.PureComponent<SideSheetConte
         return null;
     }
 
+    dialogRef = React.createRef<HTMLDivElement>();
+
     renderHeader() {
         const {
             title,
@@ -97,6 +101,7 @@ export default class SideSheetContent extends React.PureComponent<SideSheetConte
             const iconType = closeIcon || <IconClose/>;
             closer = (
                 <Button
+                    data-agent-ignore="true"
                     className={`${prefixCls}-close`}
                     key="close-btn"
                     onClick={this.close}
@@ -131,6 +136,7 @@ export default class SideSheetContent extends React.PureComponent<SideSheetConte
         const header = this.renderHeader();
         const dialogElement = (
             <div
+                ref={this.dialogRef}
                 key="dialog-element"
                 role="dialog"
                 aria-label={props['aria-label']}
@@ -152,6 +158,25 @@ export default class SideSheetContent extends React.PureComponent<SideSheetConte
                         </div>
                     ) : null}
                 </div>
+                <AgentComponent
+                    enabled={Boolean((props as any).visible)}
+                    adapter={{
+                        type: 'drawer',
+                        getElement: () => ({
+                            overlay: this.dialogRef.current,
+                        }),
+                        getMeta: () => ({
+                            label: props['aria-label'] || extractAgentText(props.title),
+                            modal: props.mask !== false,
+                        }),
+                        actions: {
+                            close: {
+                                description: 'Close this side sheet drawer',
+                                execute: () => this.props.onClose?.(createSyntheticAgentEvent(this.dialogRef.current)),
+                            },
+                        },
+                    }}
+                />
             </div>
         );
         return dialogElement;

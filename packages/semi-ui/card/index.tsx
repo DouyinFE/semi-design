@@ -8,6 +8,8 @@ import cls from 'classnames';
 import Skeleton from '../skeleton';
 import Typography from '../typography';
 import Space from '../space';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 const prefixcls = cssClasses.PREFIX;
 
@@ -85,6 +87,8 @@ class Card extends PureComponent<CardProps> {
         headerLine: true,
         loading: false
     };
+
+    cardRef = React.createRef<HTMLDivElement>();
 
     renderHeader = (): ReactNode => {
         const {
@@ -235,12 +239,33 @@ class Card extends PureComponent<CardProps> {
             [`${prefixcls}-shadows-${shadows}`]: shadows
         });
 
+        const hasCardAgentMeta = Boolean(
+            this.props['aria-label'] ||
+            this.props.title ||
+            this.props.header ||
+            this.props.loading
+        );
+
         return (
-            <div {...others} aria-busy={this.props.loading} className={cardCls} style={style}>
+            <div ref={this.cardRef} {...others} aria-busy={this.props.loading} className={cardCls} style={style}>
                 {this.renderHeader()}
                 {this.renderCover()}
                 {this.renderBody()}
                 {this.renderFooter()}
+                <AgentComponent
+                    enabled={hasCardAgentMeta}
+                    adapter={{
+                        type: 'card',
+                        getElement: () => this.cardRef.current,
+                        getMeta: () => ({
+                            label:
+                                this.props['aria-label'] ||
+                                extractAgentText(this.props.title) ||
+                                extractAgentText(this.props.header),
+                            pending: Boolean(this.props.loading),
+                        }),
+                    }}
+                />
             </div>
         );
     }

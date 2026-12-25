@@ -10,6 +10,8 @@ import '@douyinfe/semi-foundation/backtop/backtop.scss';
 import IconButton from '../iconButton';
 import { IconChevronUp } from '@douyinfe/semi-icons';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
+import { AgentComponent } from "@ui-connect/core";
+import { createSyntheticAgentEvent } from "../_utils/agent";
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -50,6 +52,7 @@ export default class BackTop extends BaseComponent<BackTopProps, BackTopState> {
     };
 
     handler: ReturnType<typeof throttle>;
+    rootRef = React.createRef<HTMLDivElement>();
 
     constructor(props: BackTopProps) {
         super(props);
@@ -103,7 +106,7 @@ export default class BackTop extends BaseComponent<BackTopProps, BackTopState> {
     }
 
     renderDefault() {
-        return <IconButton theme="light" icon={<IconChevronUp />} />;
+        return <IconButton theme="light" icon={<IconChevronUp />} data-agent-ignore="true" />;
     }
 
     render() {
@@ -117,6 +120,7 @@ export default class BackTop extends BaseComponent<BackTopProps, BackTopState> {
         const content = visible ? (
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
             <div
+                ref={this.rootRef}
                 {...others}
                 className={preCls}
                 style={style}
@@ -124,6 +128,21 @@ export default class BackTop extends BaseComponent<BackTopProps, BackTopState> {
                 x-semi-prop="children"
             >
                 {backtopBtn}
+                <AgentComponent
+                    adapter={{
+                        type: 'back-top',
+                        getElement: () => this.rootRef.current,
+                        getMeta: () => ({ label: 'Back to top' }),
+                        actions: {
+                            click: {
+                                description: 'Scroll back to top',
+                                execute: () => {
+                                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any);
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         ) : null;
         return content;

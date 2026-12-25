@@ -268,6 +268,7 @@ export default class DateInput extends BaseComponent<DateInputProps, {}> {
             <>
                 {this.renderRangePrefix()}
                 <div
+                    data-agent-ignore="true"
                     onClick={e => !disabled && this.handleRangeInputFocus(e, 'rangeStart')}
                     className={`${inputCls} ${inputLeftWrapperCls}`}
                 >
@@ -290,6 +291,7 @@ export default class DateInput extends BaseComponent<DateInputProps, {}> {
                 </div>
                 {this.renderRangeSeparator(rangeStart, rangeEnd)}
                 <div
+                    data-agent-ignore="true"
                     className={`${inputCls} ${inputRightWrapperCls}`}
                     onClick={e => !disabled && this.handleRangeInputFocus(e, 'rangeEnd')}
                 >
@@ -344,7 +346,7 @@ export default class DateInput extends BaseComponent<DateInputProps, {}> {
         const separatorCls = `${prefixCls}-inset-input-separator`;
 
         return (
-            <div className={insetInputWrapperCls} x-type={type}>
+            <div className={insetInputWrapperCls} x-type={type} data-agent-ignore="true">
                 <InsetDateInput
                     forwardRef={rangeInputStartRef}
                     insetInputValue={newInsetInputValue}
@@ -450,6 +452,7 @@ export default class DateInput extends BaseComponent<DateInputProps, {}> {
         ) : (
             <Input
                 {...rest}
+                data-agent-ignore="true"
                 ref={inputRef}
                 insetLabel={insetLabel}
                 disabled={disabled}

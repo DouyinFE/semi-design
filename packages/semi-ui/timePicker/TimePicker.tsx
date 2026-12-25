@@ -20,6 +20,8 @@ import { TimeShape } from './TimeShape';
 
 import '@douyinfe/semi-foundation/timePicker/timePicker.scss';
 import Trigger from '../trigger';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 import { InputSize } from '../input';
 import { Position } from '../tooltip';
@@ -612,11 +614,82 @@ export default class TimePicker extends BaseComponent<TimePickerProps, TimePicke
                             componentProps={{ ...this.props }}
                         />
                     ) : (
-                        <span className={headerPrefix}>
+                        <span className={headerPrefix} data-agent-ignore="true">
                             <TimeInput {...inputProps} />
                         </span>
                     )}
                 </Popover>
+                <AgentComponent
+                    adapter={{
+                        type: 'time-picker',
+                        getElement: () => ({
+                            root: this.timePickerRef.current,
+                            overlay: this.savePanelRef.current,
+                        }),
+                        getMeta: () => {
+                            const ownLabel = this.props['aria-label'] || extractAgentText(insetLabel);
+                            const fallbackPlaceholder = !this.props['aria-labelledby'] ? extractAgentText(placeholder) : undefined;
+                            return {
+                                ...(ownLabel || fallbackPlaceholder ? { label: ownLabel || fallbackPlaceholder } : {}),
+                                disabled: Boolean(disabled),
+                            };
+                        },
+                        getState: () => ({
+                            value: this.state.inputValue || '',
+                            open: Boolean(this.state.open),
+                            format,
+                            ...(this.props.type === strings.TYPE_TIME_RANGE_PICKER ? { range: true } : {}),
+                        }),
+                        actions: {
+                            setValue: {
+                                description: `Set time string matching format "${format}"`,
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: { value: { type: 'string' } },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TimePicker is disabled.');
+                                    }
+                                    const raw = String(input.value ?? '');
+                                    this.handleInput(raw);
+                                    if (this.state.open) {
+                                        this.foundation.handlePanelClose(true, undefined);
+                                    }
+                                },
+                            },
+                            clear: {
+                                description: 'Clear selected time',
+                                execute: () => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TimePicker is disabled.');
+                                    }
+                                    this.handleInput('');
+                                },
+                            },
+                            open: {
+                                description: 'Open the time picker panel',
+                                execute: () => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TimePicker is disabled.');
+                                    }
+                                    if (!this.state.open) {
+                                        this.openPanel();
+                                    }
+                                },
+                            },
+                            close: {
+                                description: 'Close the time picker panel',
+                                execute: () => {
+                                    if (this.state.open) {
+                                        this.foundation.handlePanelClose(true, undefined);
+                                    }
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
     }

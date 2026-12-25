@@ -10,6 +10,8 @@ import '@douyinfe/semi-foundation/tag/tag.scss';
 import { isString } from 'lodash';
 import cls from 'classnames';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 
 export * from './interface';
 
@@ -67,6 +69,8 @@ export default class Tag extends Component<TagProps, TagState> {
         avatarShape: PropTypes.oneOf(avatarShapeSet),
         'aria-label': PropTypes.string,
     };
+
+    rootRef = React.createRef<HTMLDivElement>();
 
     constructor(props: TagProps) {
         super(props);
@@ -172,7 +176,7 @@ export default class Tag extends Component<TagProps, TagState> {
         const contentCls = cls(`${prefixCls}-content`, `${prefixCls}-content-${stringChild ? 'ellipsis' : 'center' }`);
 
         return (
-            <div aria-label={this.props['aria-label'] || stringChild ? `${closable ? 'Closable ' : ''}Tag: ${children}` : '' } {...wrapProps}>
+            <div ref={this.rootRef} aria-label={this.props['aria-label'] || stringChild ? `${closable ? 'Closable ' : ''}Tag: ${children}` : '' } {...wrapProps}>
                 {prefixIcon ? <div className={`${prefixCls}-prefix-icon`}>{prefixIcon}</div> : null}
                 {avatarSrc ? this.renderAvatar() : null}
                 <div className={contentCls}>
@@ -180,6 +184,48 @@ export default class Tag extends Component<TagProps, TagState> {
                 </div>
                 {suffixIcon ? <div className={`${prefixCls}-suffix-icon`}>{suffixIcon}</div> : null}
                 {closeIcon}
+                {clickable && isVisible ? (
+                    <AgentComponent
+                        adapter={{
+                            type: 'tag',
+                            getElement: () => this.rootRef.current,
+                            getMeta: () => ({
+                                label: extractAgentText(this.props.children) || this.props['aria-label'] || undefined,
+                            }),
+                            getState: () => ({
+                                text: extractAgentText(this.props.children),
+                                color: this.props.color,
+                                closable: Boolean(this.props.closable),
+                            }),
+                            actions: {
+                                ...(onClick !== Tag.defaultProps.onClick
+                                    ? {
+                                        click: {
+                                            description: 'Click the tag',
+                                            execute: () => {
+                                                this.props.onClick?.(createSyntheticAgentEvent(this.rootRef.current) as any);
+                                            },
+                                        },
+                                    }
+                                    : {}),
+                                ...(closable
+                                    ? {
+                                        close: {
+                                            description: 'Close and remove the tag',
+                                            execute: () => {
+                                                this.close(
+                                                    createSyntheticAgentEvent(this.rootRef.current) as any,
+                                                    this.props.children,
+                                                    this.props.tagKey
+                                                );
+                                            },
+                                        },
+                                    }
+                                    : {}),
+                            },
+                        }}
+                    />
+                ) : null}
             </div>
         );
     }

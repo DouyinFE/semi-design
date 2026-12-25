@@ -15,6 +15,8 @@ import { noop } from '@douyinfe/semi-foundation/utils/function';
 import { isEqual } from 'lodash';
 import CollapseContext from './collapse-context';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 
 export type { CollapsePanelProps } from './item';
 
@@ -96,6 +98,8 @@ class Collapse extends BaseComponent<CollapseReactProps, CollapseState> {
         this.foundation.destroy();
     }
 
+    wrapperRef = React.createRef<HTMLDivElement>();
+
     onChange = (activeKey: string, e: React.MouseEvent) => {
         this.foundation.handleChange(activeKey, e);
     };
@@ -118,8 +122,26 @@ class Collapse extends BaseComponent<CollapseReactProps, CollapseState> {
         } = this.props;
         const clsPrefix = cls(cssClasses.PREFIX, className);
         const { activeSet } = this.state;
+        const collectPanelItems = (): Record<string, unknown>[] => {
+            const items: Record<string, unknown>[] = [];
+            React.Children.forEach(children, child => {
+                if (React.isValidElement(child)) {
+                    const p = child.props as { itemKey?: string; header?: React.ReactNode; disabled?: boolean };
+                    if (p.itemKey !== undefined) {
+                        items.push({
+                            key: p.itemKey,
+                            label: extractAgentText(p.header) ?? String(p.itemKey),
+                            expanded: activeSet.has(p.itemKey),
+                            ...(p.disabled ? { disabled: true } : {}),
+                        });
+                    }
+                }
+            });
+            return items;
+        };
+
         return (
-            <div className={clsPrefix} style={style} {...this.getDataAttr(this.props)}>
+            <div ref={this.wrapperRef} className={clsPrefix} style={style} {...this.getDataAttr(this.props)}>
                 <CollapseContext.Provider
                     value={{
                         activeSet,
@@ -135,6 +157,40 @@ class Collapse extends BaseComponent<CollapseReactProps, CollapseState> {
                 >
                     {children}
                 </CollapseContext.Provider>
+                <AgentComponent
+                    adapter={{
+                        type: 'collapse',
+                        getElement: () => this.wrapperRef.current,
+                        getState: () => ({
+                            activeKeys: Array.from(this.state.activeSet),
+                        }),
+                        getItems: collectPanelItems,
+                        actions: {
+                            toggle: {
+                                description: 'Expand or collapse a panel by key',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: {
+                                        key: { type: 'string' },
+                                    },
+                                    required: ['key'],
+                                },
+                                execute: input => {
+                                    const targetKey = String(input.key ?? '');
+                                    const items = collectPanelItems();
+                                    const matched = items.find(
+                                        item => item.key === targetKey || item.label === targetKey
+                                    );
+                                    const resolvedKey = matched ? String(matched.key) : targetKey;
+                                    if (matched?.disabled) {
+                                        throw new Error(`Collapse panel "${targetKey}" is disabled.`);
+                                    }
+                                    this.foundation.handleChange(resolvedKey, createSyntheticAgentEvent(this.wrapperRef.current));
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
     }

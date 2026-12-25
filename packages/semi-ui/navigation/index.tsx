@@ -17,6 +17,8 @@ import LocaleConsumer from '../locale/localeConsumer';
 import '@douyinfe/semi-foundation/navigation/navigation.scss';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
 import { DropdownProps } from '../dropdown';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 
 export type { CollapseButtonProps } from './CollapseButton';
 export type { NavFooterProps } from './Footer';
@@ -179,6 +181,7 @@ class Nav extends BaseComponent<NavProps, NavState> {
     });
 
     itemsChanged: boolean;
+    rootRef = React.createRef<HTMLDivElement>();
     foundation: NavigationFoundation;
     constructor(props: NavProps) {
         super(props);
@@ -391,6 +394,85 @@ class Nav extends BaseComponent<NavProps, NavState> {
             this.adapter.setCache('subDropdownProps', this.props.subDropdownProps);
         }
 
+        const collectNavItems = () => {
+            const collected: Array<{
+                key: string | number;
+                label: string;
+                group?: string;
+                disabled?: boolean
+            }> = [];
+            const seen = new Set<string>();
+            const pushItem = (
+                key: string | number | undefined,
+                textNode: React.ReactNode,
+                group?: string,
+                disabled?: boolean
+            ) => {
+                if (key === undefined || key === null) {
+                    return;
+                }
+                const strKey = String(key);
+                if (seen.has(strKey)) {
+                    return;
+                }
+                seen.add(strKey);
+                const label = extractAgentText(textNode) || strKey;
+                collected.push({
+                    key,
+                    label,
+                    ...(group ? { group } : {}),
+                    ...(disabled ? { disabled: true } : {}),
+                });
+            };
+            const walkDataItems = (list: any[], parentGroup?: string) => {
+                for (const entry of list || []) {
+                    if (!entry) continue;
+                    if (typeof entry === 'string') {
+                        pushItem(entry, entry, parentGroup);
+                    } else if (Array.isArray(entry.items) && entry.items.length) {
+                        const groupLabel = extractAgentText(entry.text) || String(entry.itemKey ?? '');
+                        walkDataItems(entry.items, groupLabel || parentGroup);
+                    } else {
+                        pushItem(entry.itemKey, entry.text, parentGroup, entry.disabled);
+                    }
+                }
+            };
+            const walkJsxChildren = (node: React.ReactNode, parentGroup?: string) => {
+                React.Children.forEach(node, child => {
+                    if (!React.isValidElement(child)) {
+                        return;
+                    }
+                    const typeRef = child.type as any;
+                    const elementType = typeRef?.elementType;
+                    const p = child.props as Record<string, any>;
+                    if (child.type === Item || elementType === 'NavItem') {
+                        pushItem(p.itemKey, p.text ?? p.children, parentGroup, p.disabled);
+                        return;
+                    }
+                    if (child.type === SubNav || elementType === 'NavSub') {
+                        const groupLabel = extractAgentText(p.text) || String(p.itemKey ?? '');
+                        if (Array.isArray(p.items) && p.items.length) {
+                            walkDataItems(p.items, groupLabel || parentGroup);
+                        }
+                        if (p.children) {
+                            walkJsxChildren(p.children, groupLabel || parentGroup);
+                        }
+                        return;
+                    }
+                    if (p?.children) {
+                        walkJsxChildren(p.children, parentGroup);
+                    }
+                });
+            };
+            if (Array.isArray(items) && items.length) {
+                walkDataItems(items);
+            }
+            if (children.length) {
+                walkJsxChildren(children);
+            }
+            return collected;
+        };
+
         return (
             <LocaleConsumer componentName="Navigation">
                 {locale => (
@@ -427,7 +509,7 @@ class Nav extends BaseComponent<NavProps, NavState> {
                             getPopupContainer
                         } as any}
                     >
-                        <div className={finalCls} style={finalStyle} {...this.getDataAttr(rest)}>
+                        <div ref={this.rootRef} className={finalCls} style={finalStyle} {...this.getDataAttr(rest)}>
                             <div className={`${prefixCls}-inner`}>
                                 <div className={headerListOuterCls}>
                                     {headers}
@@ -440,6 +522,75 @@ class Nav extends BaseComponent<NavProps, NavState> {
                                 </div>
                                 {footers}
                             </div>
+                            <AgentComponent
+                                adapter={{
+                                    type: 'nav',
+                                    getElement: () => this.rootRef.current,
+                                    getMeta: () => ({
+                                        label: (this.props as any)['aria-label'],
+                                    }),
+                                    getState: () => ({
+                                        selectedKeys: [...(this.state.selectedKeys || [])],
+                                        ...(this.state.isCollapsed ? { collapsed: true } : {}),
+                                    }),
+                                    getItems: () => collectNavItems(),
+                                    actions: {
+                                        select: {
+                                            description: 'Navigate to or select a navigation item by its key or label',
+                                            inputSchema: {
+                                                type: 'object',
+                                                properties: {
+                                                    item: {
+                                                        type: ['string', 'number'],
+                                                        description: 'Navigation item key or label',
+                                                    },
+                                                },
+                                                required: ['item'],
+                                            },
+                                            execute: input => {
+                                                const navItems = collectNavItems();
+                                                const target = input.item;
+                                                const matched = navItems.find(
+                                                    entry =>
+                                                        entry.key === target ||
+                                                        String(entry.key) === String(target) ||
+                                                        entry.label === String(target)
+                                                );
+                                                if (!matched) {
+                                                    throw new Error(`Navigation item "${String(target)}" not found.`);
+                                                }
+                                                if (matched.disabled) {
+                                                    throw new Error(`Navigation item "${matched.label}" is disabled.`);
+                                                }
+                                                const targetKeyStr = String(matched.key);
+                                                const escaped =
+                                                    typeof CSS !== 'undefined' && CSS.escape
+                                                        ? CSS.escape(targetKeyStr)
+                                                        : targetKeyStr.replace(/"/g, '\\"');
+                                                // Click the real rendered item so wrapper links (e.g. React Router <Link>) navigate as well as onSelect.
+                                                const domItem = this.rootRef.current?.querySelector<HTMLElement>(
+                                                    `[data-semi-nav-key="${escaped}"]`
+                                                );
+                                                if (domItem) {
+                                                    domItem.click();
+                                                    return;
+                                                }
+                                                // Fallback when item is not currently mounted in DOM.
+                                                if (!this.isControlled('selectedKeys')) {
+                                                    this.adapter.updateSelectedKeys([matched.key]);
+                                                }
+                                                this.props.onSelect?.({
+                                                    itemKey: matched.key,
+                                                    selectedKeys: [matched.key],
+                                                    selectedItems: [],
+                                                    domEvent: createSyntheticAgentEvent(this.rootRef.current),
+                                                    isOpen: false,
+                                                });
+                                            },
+                                        },
+                                    },
+                                }}
+                            />
                         </div>
                     </NavContext.Provider>
                 )}

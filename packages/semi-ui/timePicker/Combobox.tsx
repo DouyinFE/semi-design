@@ -328,6 +328,7 @@ class Combobox extends BaseComponent<ComboboxProps, ComboboxState> {
                         footer={panelFooter}
                         x-semi-header-alias="panelHeader"
                         x-semi-footer-alias="panelFooter"
+                        data-agent-ignore="true"
                     >
                         {this.renderAMPMSelect(locale, localeCode)}
                         {this.renderHourSelect(value.getHours(), locale)}

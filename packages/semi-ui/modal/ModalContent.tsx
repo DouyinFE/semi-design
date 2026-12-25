@@ -16,6 +16,8 @@ import { IconClose } from '@douyinfe/semi-icons';
 import FocusTrapHandle from "@douyinfe/semi-foundation/utils/FocusHandle";
 import LocaleConsumer from '../locale/localeConsumer';
 import { Locale } from '../locale/interface';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 let uuid = 0;
 
@@ -316,6 +318,20 @@ export default class ModalContent extends BaseComponent<ModalContentReactProps, 
                 id={this.dialogId}
             >
                 {props?.modalRender ? props?.modalRender(modalContentElement) : modalContentElement}
+                <AgentComponent
+                    enabled={Boolean(props.visible)}
+                    adapter={{
+                        type: 'modal',
+                        getElement: () => ({
+                            overlay: this.modalDialogRef.current,
+                        }),
+                        getMeta: () => ({
+                            label: props['aria-label'] || extractAgentText(props.title),
+                            modal: props.mask !== false,
+                            pending: Boolean(props.confirmLoading),
+                        }),
+                    }}
+                />
             </div>
         );
         return dialogElement;

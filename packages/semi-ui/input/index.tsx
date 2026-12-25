@@ -8,6 +8,8 @@ import BaseComponent from '../_base/baseComponent';
 import '@douyinfe/semi-foundation/input/input.scss';
 import { isString, noop, isFunction, isUndefined } from 'lodash';
 import { IconClear, IconEyeOpened, IconEyeClosedSolid } from '@douyinfe/semi-icons';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -163,6 +165,7 @@ class Input extends BaseComponent<InputProps, InputState> {
     });
 
     inputRef!: React.RefObject<HTMLInputElement>;
+    wrapperRef!: React.RefObject<HTMLDivElement>;
     prefixRef!: React.RefObject<React.ReactNode>;
     suffixRef!: React.RefObject<React.ReactNode>;
     foundation!: InputFoundation;
@@ -181,6 +184,7 @@ class Input extends BaseComponent<InputProps, InputState> {
             minLength: props.minLength,
         };
         this.inputRef = React.createRef();
+        this.wrapperRef = React.createRef();
         this.prefixRef = React.createRef();
         this.suffixRef = React.createRef();
         this.foundation = new InputFoundation(this.adapter);
@@ -544,11 +548,16 @@ class Input extends BaseComponent<InputProps, InputState> {
             };
         }
 
+        // Mirror data-agent-ignore onto the outer wrapper so bridge anchor checks honor it.
+        const agentIgnore = (rest as Record<string, unknown>)['data-agent-ignore'];
+
         return (
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events,jsx-a11y/no-static-element-interactions
             <div
+                ref={this.wrapperRef}
                 className={wrapperCls}
                 style={wrapperStyle}
+                {...(agentIgnore !== undefined ? { 'data-agent-ignore': agentIgnore } : {})}
                 onMouseEnter={e => this.handleMouseOver(e)}
                 onMouseLeave={e => this.handleMouseLeave(e)}
                 onClick={e => this.handleClick(e)}
@@ -560,6 +569,56 @@ class Input extends BaseComponent<InputProps, InputState> {
                 {this.renderSuffix(suffixAllowClear)}
                 {this.renderModeBtn()}
                 {this.renderAppend()}
+                <AgentComponent
+                    adapter={{
+                        type: 'input',
+                        getElement: () => this.wrapperRef.current || this.inputRef.current,
+                        getMeta: () => ({
+                            label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
+                            disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+                            secret: this.props.mode === 'password' || this.props.type === 'password',
+                        }),
+                        getState: () => ({
+                            value: this.state.value === null || this.state.value === undefined ? '' : String(this.state.value),
+                        }),
+                        actions: {
+                            setValue: {
+                                description: 'Set the text value of this input',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: {
+                                        value: { type: 'string' },
+                                    },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                                        throw new Error('Input is disabled or read-only.');
+                                    }
+                                    const nextValue = input.value === undefined || input.value === null ? '' : String(input.value);
+                                    const syntheticEvent = {
+                                        target: { value: nextValue },
+                                        currentTarget: { value: nextValue },
+                                    } as React.ChangeEvent<HTMLInputElement>;
+                                    this.foundation.handleChange(nextValue, syntheticEvent);
+                                },
+                            },
+                            clear: {
+                                description: 'Clear the input value',
+                                execute: () => {
+                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                                        throw new Error('Input is disabled or read-only.');
+                                    }
+                                    const syntheticEvent = {
+                                        target: { value: '' },
+                                        currentTarget: { value: '' },
+                                    } as React.ChangeEvent<HTMLInputElement>;
+                                    this.foundation.handleChange('', syntheticEvent);
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
     }

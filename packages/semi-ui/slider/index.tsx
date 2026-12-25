@@ -6,6 +6,8 @@ import { cssClasses } from '@douyinfe/semi-foundation/slider/constants';
 import BaseComponent from '../_base/baseComponent';
 import SliderFoundation, { SliderAdapter, SliderProps as BasicSliceProps, SliderState, tipFormatterBasicType } from '@douyinfe/semi-foundation/slider/foundation';
 import Tooltip from '../tooltip/index';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 import ConfigContext, { ContextValue } from '../configProvider/context';
 import '@douyinfe/semi-foundation/slider/slider.scss';
 import { isEqual, noop } from 'lodash';
@@ -688,6 +690,68 @@ export default class Slider extends BaseComponent<SliderProps, SliderState> {
                     <span className={`${prefixCls}-boundary-min`}>{min}</span>
                     <span className={`${prefixCls}-boundary-max`}>{max}</span>
                 </div>
+                <AgentComponent
+                    adapter={{
+                        type: 'slider',
+                        getElement: () => this.sliderEl.current,
+                        getMeta: () => ({
+                            label: this.props['aria-label'] || undefined,
+                            disabled: Boolean(this.props.disabled),
+                        }),
+                        getState: () => ({
+                            value: this.state.currentValue,
+                            min,
+                            max,
+                            step: this.props.step,
+                            ...(range ? { range: true } : {}),
+                        }),
+                        actions: {
+                            setValue: {
+                                description: range
+                                    ? 'Set slider range [start, end] within min and max'
+                                    : 'Set slider numeric value within min and max',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: {
+                                        value: range
+                                            ? { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }
+                                            : { type: 'number' },
+                                    },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled) {
+                                        throw new Error('Slider is disabled.');
+                                    }
+                                    const clamp = (n: number) => Math.min(max, Math.max(min, n));
+                                    let nextValue: number | number[];
+                                    if (range) {
+                                        if (!Array.isArray(input.value) || input.value.length !== 2) {
+                                            throw new Error('Range slider requires a 2-number array [min, max].');
+                                        }
+                                        const pair = [clamp(Number(input.value[0])), clamp(Number(input.value[1]))];
+                                        if (pair.some(n => !Number.isFinite(n))) {
+                                            throw new Error('Slider range values must be finite numbers.');
+                                        }
+                                        nextValue = pair.sort((a, b) => a - b);
+                                    } else {
+                                        const num = Number(input.value);
+                                        if (!Number.isFinite(num)) {
+                                            throw new Error('Slider value must be a finite number.');
+                                        }
+                                        nextValue = clamp(num);
+                                    }
+                                    const output = this.foundation.outPutValue(nextValue);
+                                    if (!('value' in this.props)) {
+                                        this.setState({ currentValue: output });
+                                    }
+                                    this.props.onChange?.(output);
+                                    this.props.onAfterChange?.(output);
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
         if (!vertical) {
