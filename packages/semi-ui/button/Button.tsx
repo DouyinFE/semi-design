@@ -6,6 +6,8 @@ import '@douyinfe/semi-foundation/button/button.scss';
 import { noop } from '@douyinfe/semi-foundation/utils/function';
 import { omit } from 'lodash';
 import cls from "classnames";
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 const btnSizes = strings.sizes;
 const { htmlTypes, btnTypes } = strings;
@@ -78,6 +80,8 @@ export default class Button extends PureComponent<ButtonProps> {
         contentClassName: PropTypes.string,
     };
 
+    buttonRef = React.createRef<HTMLButtonElement>();
+
     render() {
         const {
             children,
@@ -128,10 +132,39 @@ export default class Button extends PureComponent<ButtonProps> {
         }
 
         return (
-            <button {...baseProps} onClick={this.props.onClick} onMouseDown={this.props.onMouseDown} style={style}>
+            <button
+                ref={this.buttonRef}
+                {...baseProps}
+                onClick={this.props.onClick}
+                onMouseDown={this.props.onMouseDown}
+                style={style}
+            >
                 <span className={cls(`${prefixCls}-content`, contentClassName)} onClick={e => disabled && e.stopPropagation()} {...xSemiProps}>
                     {children}
                 </span>
+                <AgentComponent
+                    adapter={{
+                        type: 'button',
+                        getElement: () => this.buttonRef.current,
+                        getMeta: () => ({
+                            label: this.props['aria-label'] || extractAgentText(this.props.children),
+                            disabled: Boolean(this.props.disabled),
+                            pending: Boolean(this.props.loading),
+                        }),
+                        actions: {
+                            click: {
+                                description: 'Click this button',
+                                execute: () => {
+                                    if (this.props.disabled || this.props.loading) {
+                                        throw new Error('Button is disabled or loading.');
+                                    }
+                                    // Dispatch a real click on the button so both onClick and native form submission/popover triggers work.
+                                    this.buttonRef.current?.click();
+                                },
+                            },
+                        },
+                    }}
+                />
             </button>
         );
     }

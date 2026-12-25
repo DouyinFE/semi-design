@@ -38,6 +38,8 @@ import '@douyinfe/semi-foundation/table/table.scss';
 import Spin from '../spin';
 import BaseComponent from '../_base/baseComponent';
 import LocaleConsumer from '../locale/localeConsumer';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText, toAgentSerializable } from '../_utils/agent';
 import ColumnShape from './ColumnShape';
 import getColumns from './getColumns';
 import TableContext, { TableContextProps } from './table-context';
@@ -1765,6 +1767,10 @@ class Table<RecordType extends Record<string, any>> extends BaseComponent<Normal
         };
 
         const dataAttr = this.getDataAttr(rest);
+        const tableLabel =
+            typeof (this.props as any).title === 'string'
+                ? (this.props as any).title
+                : (this.props as any)['aria-label'];
 
         return (
             <div
@@ -1793,6 +1799,32 @@ class Table<RecordType extends Record<string, any>> extends BaseComponent<Normal
                         </div>
                     </Spin>
                 </TableContextProvider>
+                <AgentComponent
+                    adapter={{
+                        type: 'table',
+                        getElement: () => this.rootWrapRef.current,
+                        getMeta: () => ({
+                            label: tableLabel,
+                            pending: Boolean(this.props.loading),
+                        }),
+                        getState: () => {
+                            const rows = Array.isArray(this.state.dataSource) ? this.state.dataSource : [];
+                            return {
+                                rowCount: rows.length,
+                            };
+                        },
+                        getItems: () => {
+                            const rows = Array.isArray(this.state.dataSource) ? this.state.dataSource : [];
+                            return rows.map((row, idx) => {
+                                const summary = toAgentSerializable(row);
+                                if (summary && typeof summary === 'object' && !Array.isArray(summary)) {
+                                    return summary as Record<string, unknown>;
+                                }
+                                return { index: idx, value: summary };
+                            });
+                        },
+                    }}
+                />
             </div>
         );
     }

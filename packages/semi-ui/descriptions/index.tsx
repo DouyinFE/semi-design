@@ -9,6 +9,8 @@ import DescriptionsContext, { DescriptionsAlign, DescriptionLayout } from './des
 import Item from './item';
 import DescriptionsFoundation, { DescriptionsAdapter } from "@douyinfe/semi-foundation/descriptions/foundation";
 import BaseComponent from '../_base/baseComponent';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 export type { DescriptionsItemProps } from './item';
 export type DescriptionsSize = 'small' | 'medium' | 'large';
@@ -68,6 +70,7 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
     };
 
     foundation: DescriptionsFoundation;
+    rootRef = React.createRef<HTMLDivElement>();
 
     constructor(props: DescriptionsProps) {
         super(props);
@@ -125,7 +128,7 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
         });
 
         return (
-            <div className={classNames} style={style} {...getDataAttr(rest)}>
+            <div ref={this.rootRef} className={classNames} style={style} {...getDataAttr(rest)}>
                 <table>
                     <tbody>
                         <DescriptionsContext.Provider value={{ align, layout }}>
@@ -133,6 +136,26 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
                         </DescriptionsContext.Provider>
                     </tbody>
                 </table>
+                <AgentComponent
+                    adapter={{
+                        type: 'descriptions',
+                        getElement: () => this.rootRef.current,
+                        getState: () => {
+                            const cols = (this.adapter.getColumns() || []).filter((item: any) => item && !item.hidden);
+                            return { count: cols.length };
+                        },
+                        getItems: () =>
+                            (this.adapter.getColumns() || [])
+                                .filter((item: any) => item && !item.hidden)
+                                .map((item: any) => {
+                                    const rawVal = typeof item.value === 'function' ? item.value() : item.value;
+                                    return {
+                                        key: extractAgentText(item.key ?? item.itemKey),
+                                        value: extractAgentText(rawVal),
+                                    };
+                                }),
+                    }}
+                />
             </div>
         );
     }

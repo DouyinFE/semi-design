@@ -4,6 +4,7 @@ import cls from 'classnames';
 import { stepsClasses as css } from '@douyinfe/semi-foundation/steps/constants';
 import getDataAttr from '@douyinfe/semi-foundation/utils/getDataAttr';
 import { Row, Col } from '../grid';
+import { useStepsAgent } from './useStepsAgent';
 
 export type Status = 'wait' | 'process' | 'finish' | 'error' | 'warning';
 export type Direction = 'horizontal' | 'vertical';
@@ -23,6 +24,7 @@ export interface FillStepsProps {
 
 const Steps = (props: FillStepsProps) => {
     const { current = 0, status = 'process', children, prefixCls = css.PREFIX, initial = 0, direction = 'horizontal', className, style, onChange, ...rest } = props;
+    const rootRef = useStepsAgent(props);
     const inner = useMemo(() => {
         const filteredChildren = Children.toArray(children).filter(c => isValidElement(c)) as Array<ReactElement<any>>;
         const colStyle = direction === 'vertical' ? null : { width: `${100 / filteredChildren.length}%` };
@@ -68,6 +70,7 @@ const Steps = (props: FillStepsProps) => {
 
     return (
         <div
+            ref={rootRef}
             className={wrapperCls}
             style={style}
             aria-label={props["aria-label"]}

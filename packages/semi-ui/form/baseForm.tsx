@@ -10,6 +10,8 @@ import { FormStateContext, FormApiContext, FormUpdaterContext } from './context'
 import { isEmptyChildren } from '../_base/reactUtils';
 import Row from '../grid/row';
 import { cloneDeep, getDefaultPropsFromGlobalConfig } from '../_utils/index';
+import { AgentComponent } from '@ui-connect/core';
+import { toAgentSerializable } from '../_utils/agent';
 import Slot from './slot';
 import Section from './section';
 import Label from './label';
@@ -134,9 +136,11 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
     static useForm = useForm;
 
     formApi: FormApi<Values>;
+    formRef: React.RefObject<HTMLFormElement>;
 
     constructor(props: BaseFormProps<Values>) {
         super(props);
+        this.formRef = React.createRef<HTMLFormElement>();
         this.state = {
             formId: '',
         };
@@ -335,6 +339,7 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
 
         const formContent = (
             <form
+                ref={this.formRef}
                 style={style}
                 {...rest}
                 onReset={this.reset}
@@ -344,6 +349,51 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
                 x-form-id={id ? id : formId}
             >
                 {this.content}
+                <AgentComponent
+                    adapter={{
+                        type: 'form',
+                        getElement: () => this.formRef.current,
+                        getMeta: () => ({
+                            label: this.props['aria-label'] || this.props.id || undefined,
+                            disabled: Boolean(this.props.disabled),
+                        }),
+                        getState: () => {
+                            const liveState = this.foundation.getFormState(false);
+                            const rawErrors = liveState?.errors || {};
+                            const activeErrors: Record<string, unknown> = {};
+                            for (const [k, v] of Object.entries(rawErrors)) {
+                                if (v !== undefined && v !== null && v !== '') {
+                                    activeErrors[k] = toAgentSerializable(v);
+                                }
+                            }
+                            return {
+                                fieldCount: Object.keys(liveState?.values || {}).length,
+                                errorCount: Object.keys(activeErrors).length,
+                                errors: activeErrors,
+                            };
+                        },
+                        actions: {
+                            submit: {
+                                description: 'Submit the form',
+                                execute: () => {
+                                    if (this.props.disabled) {
+                                        throw new Error('Form is disabled');
+                                    }
+                                    this.formApi.submitForm();
+                                },
+                            },
+                            reset: {
+                                description: 'Reset form fields',
+                                execute: () => {
+                                    if (this.props.disabled) {
+                                        throw new Error('Form is disabled');
+                                    }
+                                    this.formApi.reset();
+                                },
+                            },
+                        },
+                    }}
+                />
             </form>
         );
         const withRowForm = <Row>{formContent}</Row>;

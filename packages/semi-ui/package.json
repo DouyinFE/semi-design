@@ -48,6 +48,14 @@
                 "lib/es/_utils/index.d.ts",
                 "lib/es/_utils/index"
             ],
+            "lib/es/_utils/agent": [
+                "lib/es/_utils/agent.d.ts",
+                "lib/es/_utils/agent"
+            ],
+            "lib/es/_utils/bodyScrollLock": [
+                "lib/es/_utils/bodyScrollLock.d.ts",
+                "lib/es/_utils/bodyScrollLock"
+            ],
             "lib/es/_utils/hooks/usePrevFocus": [
                 "lib/es/_utils/hooks/usePrevFocus.d.ts",
                 "lib/es/_utils/hooks/usePrevFocus"
@@ -272,6 +280,10 @@
                 "lib/es/avatar/avatarGroup.d.ts",
                 "lib/es/avatar/avatarGroup"
             ],
+            "lib/es/avatar/context": [
+                "lib/es/avatar/context.d.ts",
+                "lib/es/avatar/context"
+            ],
             "lib/es/avatar/index": [
                 "lib/es/avatar/index.d.ts",
                 "lib/es/avatar/index"
@@ -343,6 +355,10 @@
             "lib/es/calendar": [
                 "lib/es/calendar/index.d.ts",
                 "lib/es/calendar/index"
+            ],
+            "lib/es/calendar/agentBridge": [
+                "lib/es/calendar/agentBridge.d.ts",
+                "lib/es/calendar/agentBridge"
             ],
             "lib/es/calendar/dayCalendar": [
                 "lib/es/calendar/dayCalendar.d.ts",
@@ -580,6 +596,10 @@
                 "lib/es/colorPicker/DataPart/index.d.ts",
                 "lib/es/colorPicker/DataPart/index"
             ],
+            "lib/es/colorPicker/bindTouchDrag": [
+                "lib/es/colorPicker/bindTouchDrag.d.ts",
+                "lib/es/colorPicker/bindTouchDrag"
+            ],
             "lib/es/colorPicker/index": [
                 "lib/es/colorPicker/index.d.ts",
                 "lib/es/colorPicker/index"
@@ -595,6 +615,10 @@
             "lib/es/configProvider/index": [
                 "lib/es/configProvider/index.d.ts",
                 "lib/es/configProvider/index"
+            ],
+            "lib/es/configProvider/responsiveTypes": [
+                "lib/es/configProvider/responsiveTypes.d.ts",
+                "lib/es/configProvider/responsiveTypes"
             ],
             "lib/es/cropper": [
                 "lib/es/cropper/index.d.ts",
@@ -799,6 +823,10 @@
             "lib/es/form/hooks/useFieldState": [
                 "lib/es/form/hooks/useFieldState.d.ts",
                 "lib/es/form/hooks/useFieldState"
+            ],
+            "lib/es/form/hooks/useForm": [
+                "lib/es/form/hooks/useForm.d.ts",
+                "lib/es/form/hooks/useForm"
             ],
             "lib/es/form/hooks/useFormApi": [
                 "lib/es/form/hooks/useFormApi.d.ts",
@@ -1732,6 +1760,10 @@
                 "lib/es/steps/step.d.ts",
                 "lib/es/steps/step"
             ],
+            "lib/es/steps/useStepsAgent": [
+                "lib/es/steps/useStepsAgent.d.ts",
+                "lib/es/steps/useStepsAgent"
+            ],
             "lib/es/switch": [
                 "lib/es/switch/index.d.ts",
                 "lib/es/switch/index"
@@ -1891,6 +1923,10 @@
             "lib/es/tag/interface": [
                 "lib/es/tag/interface.d.ts",
                 "lib/es/tag/interface"
+            ],
+            "lib/es/tag/splitTagGroup": [
+                "lib/es/tag/splitTagGroup.d.ts",
+                "lib/es/tag/splitTagGroup"
             ],
             "lib/es/tagInput": [
                 "lib/es/tagInput/index.d.ts",
@@ -2175,11 +2211,6 @@
             "import": "./lib/es/react19-adapter.js",
             "require": "./lib/cjs/react19-adapter.js"
         },
-        "./lib/es/_base/base.scss": {
-            "import": "./lib/es/_base/base.scss",
-            "require": "./lib/cjs/_base/base.scss",
-            "default": "./lib/es/_base/base.scss"
-        },
         "./lib/es/_base/base.css": {
             "import": "./lib/es/_base/base.css",
             "require": "./lib/cjs/_base/base.css",
@@ -2196,6 +2227,11 @@
             "import": "./lib/es/_base/base.js",
             "require": "./lib/cjs/_base/base.js",
             "default": "./lib/es/_base/base.js"
+        },
+        "./lib/es/_base/base.scss": {
+            "import": "./lib/es/_base/base.scss",
+            "require": "./lib/cjs/_base/base.scss",
+            "default": "./lib/es/_base/base.scss"
         },
         "./lib/es/_base/baseComponent.js": {
             "types": "./lib/es/_base/baseComponent.d.ts",
@@ -2280,6 +2316,30 @@
             "import": "./lib/es/_utils/index.js",
             "require": "./lib/cjs/_utils/index.js",
             "default": "./lib/es/_utils/index.js"
+        },
+        "./lib/es/_utils/agent.js": {
+            "types": "./lib/es/_utils/agent.d.ts",
+            "import": "./lib/es/_utils/agent.js",
+            "require": "./lib/cjs/_utils/agent.js",
+            "default": "./lib/es/_utils/agent.js"
+        },
+        "./lib/es/_utils/agent": {
+            "types": "./lib/es/_utils/agent.d.ts",
+            "import": "./lib/es/_utils/agent.js",
+            "require": "./lib/cjs/_utils/agent.js",
+            "default": "./lib/es/_utils/agent.js"
+        },
+        "./lib/es/_utils/bodyScrollLock.js": {
+            "types": "./lib/es/_utils/bodyScrollLock.d.ts",
+            "import": "./lib/es/_utils/bodyScrollLock.js",
+            "require": "./lib/cjs/_utils/bodyScrollLock.js",
+            "default": "./lib/es/_utils/bodyScrollLock.js"
+        },
+        "./lib/es/_utils/bodyScrollLock": {
+            "types": "./lib/es/_utils/bodyScrollLock.d.ts",
+            "import": "./lib/es/_utils/bodyScrollLock.js",
+            "require": "./lib/cjs/_utils/bodyScrollLock.js",
+            "default": "./lib/es/_utils/bodyScrollLock.js"
         },
         "./lib/es/_utils/hooks/usePrevFocus.js": {
             "types": "./lib/es/_utils/hooks/usePrevFocus.d.ts",
@@ -2893,6 +2953,18 @@
             "require": "./lib/cjs/avatar/avatarGroup.js",
             "default": "./lib/es/avatar/avatarGroup.js"
         },
+        "./lib/es/avatar/context.js": {
+            "types": "./lib/es/avatar/context.d.ts",
+            "import": "./lib/es/avatar/context.js",
+            "require": "./lib/cjs/avatar/context.js",
+            "default": "./lib/es/avatar/context.js"
+        },
+        "./lib/es/avatar/context": {
+            "types": "./lib/es/avatar/context.d.ts",
+            "import": "./lib/es/avatar/context.js",
+            "require": "./lib/cjs/avatar/context.js",
+            "default": "./lib/es/avatar/context.js"
+        },
         "./lib/es/avatar/index.js": {
             "types": "./lib/es/avatar/index.d.ts",
             "import": "./lib/es/avatar/index.js",
@@ -3072,6 +3144,18 @@
             "import": "./lib/es/calendar/index.js",
             "require": "./lib/cjs/calendar/index.js",
             "default": "./lib/es/calendar/index.js"
+        },
+        "./lib/es/calendar/agentBridge.js": {
+            "types": "./lib/es/calendar/agentBridge.d.ts",
+            "import": "./lib/es/calendar/agentBridge.js",
+            "require": "./lib/cjs/calendar/agentBridge.js",
+            "default": "./lib/es/calendar/agentBridge.js"
+        },
+        "./lib/es/calendar/agentBridge": {
+            "types": "./lib/es/calendar/agentBridge.d.ts",
+            "import": "./lib/es/calendar/agentBridge.js",
+            "require": "./lib/cjs/calendar/agentBridge.js",
+            "default": "./lib/es/calendar/agentBridge.js"
         },
         "./lib/es/calendar/dayCalendar.js": {
             "types": "./lib/es/calendar/dayCalendar.d.ts",
@@ -3691,6 +3775,18 @@
             "require": "./lib/cjs/colorPicker/DataPart/index.js",
             "default": "./lib/es/colorPicker/DataPart/index.js"
         },
+        "./lib/es/colorPicker/bindTouchDrag.js": {
+            "types": "./lib/es/colorPicker/bindTouchDrag.d.ts",
+            "import": "./lib/es/colorPicker/bindTouchDrag.js",
+            "require": "./lib/cjs/colorPicker/bindTouchDrag.js",
+            "default": "./lib/es/colorPicker/bindTouchDrag.js"
+        },
+        "./lib/es/colorPicker/bindTouchDrag": {
+            "types": "./lib/es/colorPicker/bindTouchDrag.d.ts",
+            "import": "./lib/es/colorPicker/bindTouchDrag.js",
+            "require": "./lib/cjs/colorPicker/bindTouchDrag.js",
+            "default": "./lib/es/colorPicker/bindTouchDrag.js"
+        },
         "./lib/es/colorPicker/index.js": {
             "types": "./lib/es/colorPicker/index.d.ts",
             "import": "./lib/es/colorPicker/index.js",
@@ -3732,6 +3828,18 @@
             "import": "./lib/es/configProvider/index.js",
             "require": "./lib/cjs/configProvider/index.js",
             "default": "./lib/es/configProvider/index.js"
+        },
+        "./lib/es/configProvider/responsiveTypes.js": {
+            "types": "./lib/es/configProvider/responsiveTypes.d.ts",
+            "import": "./lib/es/configProvider/responsiveTypes.js",
+            "require": "./lib/cjs/configProvider/responsiveTypes.js",
+            "default": "./lib/es/configProvider/responsiveTypes.js"
+        },
+        "./lib/es/configProvider/responsiveTypes": {
+            "types": "./lib/es/configProvider/responsiveTypes.d.ts",
+            "import": "./lib/es/configProvider/responsiveTypes.js",
+            "require": "./lib/cjs/configProvider/responsiveTypes.js",
+            "default": "./lib/es/configProvider/responsiveTypes.js"
         },
         "./lib/es/cropper": {
             "types": "./lib/es/cropper/index.d.ts",
@@ -4278,6 +4386,18 @@
             "import": "./lib/es/form/hooks/useFieldState.js",
             "require": "./lib/cjs/form/hooks/useFieldState.js",
             "default": "./lib/es/form/hooks/useFieldState.js"
+        },
+        "./lib/es/form/hooks/useForm.js": {
+            "types": "./lib/es/form/hooks/useForm.d.ts",
+            "import": "./lib/es/form/hooks/useForm.js",
+            "require": "./lib/cjs/form/hooks/useForm.js",
+            "default": "./lib/es/form/hooks/useForm.js"
+        },
+        "./lib/es/form/hooks/useForm": {
+            "types": "./lib/es/form/hooks/useForm.d.ts",
+            "import": "./lib/es/form/hooks/useForm.js",
+            "require": "./lib/cjs/form/hooks/useForm.js",
+            "default": "./lib/es/form/hooks/useForm.js"
         },
         "./lib/es/form/hooks/useFormApi.js": {
             "types": "./lib/es/form/hooks/useFormApi.d.ts",
@@ -6829,6 +6949,18 @@
             "require": "./lib/cjs/steps/step.js",
             "default": "./lib/es/steps/step.js"
         },
+        "./lib/es/steps/useStepsAgent.js": {
+            "types": "./lib/es/steps/useStepsAgent.d.ts",
+            "import": "./lib/es/steps/useStepsAgent.js",
+            "require": "./lib/cjs/steps/useStepsAgent.js",
+            "default": "./lib/es/steps/useStepsAgent.js"
+        },
+        "./lib/es/steps/useStepsAgent": {
+            "types": "./lib/es/steps/useStepsAgent.d.ts",
+            "import": "./lib/es/steps/useStepsAgent.js",
+            "require": "./lib/cjs/steps/useStepsAgent.js",
+            "default": "./lib/es/steps/useStepsAgent.js"
+        },
         "./lib/es/switch": {
             "types": "./lib/es/switch/index.d.ts",
             "import": "./lib/es/switch/index.js",
@@ -7278,6 +7410,18 @@
             "import": "./lib/es/tag/interface.js",
             "require": "./lib/cjs/tag/interface.js",
             "default": "./lib/es/tag/interface.js"
+        },
+        "./lib/es/tag/splitTagGroup.js": {
+            "types": "./lib/es/tag/splitTagGroup.d.ts",
+            "import": "./lib/es/tag/splitTagGroup.js",
+            "require": "./lib/cjs/tag/splitTagGroup.js",
+            "default": "./lib/es/tag/splitTagGroup.js"
+        },
+        "./lib/es/tag/splitTagGroup": {
+            "types": "./lib/es/tag/splitTagGroup.d.ts",
+            "import": "./lib/es/tag/splitTagGroup.js",
+            "require": "./lib/cjs/tag/splitTagGroup.js",
+            "default": "./lib/es/tag/splitTagGroup.js"
         },
         "./lib/es/tagInput": {
             "types": "./lib/es/tagInput/index.d.ts",
@@ -8004,6 +8148,7 @@
         "@douyinfe/semi-icons": "2.106.0",
         "@douyinfe/semi-illustrations": "2.106.0",
         "@douyinfe/semi-theme-default": "2.106.0",
+        "@ui-connect/core": "^0.1.1",
         "@tiptap/core": "^3.10.7",
         "@tiptap/extension-document": "^3.10.7",
         "@tiptap/extension-hard-break": "^3.10.7",

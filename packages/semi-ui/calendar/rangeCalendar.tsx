@@ -12,6 +12,7 @@ import { isEqual } from 'lodash';
 import { calcRowHeight } from '@douyinfe/semi-foundation/calendar/eventUtil';
 import '@douyinfe/semi-foundation/calendar/calendar.scss';
 import { RangeCalendarProps } from './interface';
+import { CalendarAgentBridge } from './agentBridge';
 import { Locale } from '../locale/interface';
 
 const toPercent = (num: number) => {
@@ -273,6 +274,14 @@ export default class RangeCalendar extends BaseComponent<RangeCalendarProps, Ran
                                 {this.renderDayGrid()}
                             </div>
                         </div>
+                        <CalendarAgentBridge
+                            getElement={() => this.dom.current}
+                            mode={this.props.mode}
+                            displayValue={this.props.displayValue}
+                            events={this.props.events}
+                            header={this.props.header}
+                            onClick={this.props.onClick}
+                        />
                     </div>
                 )}
             </LocaleConsumer>

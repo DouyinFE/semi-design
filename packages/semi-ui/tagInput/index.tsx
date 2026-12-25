@@ -19,6 +19,8 @@ import Tag from '../tag';
 import Input from '../input';
 import Popover, { PopoverProps } from '../popover';
 import Paragraph from '../typography/paragraph';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 import { IconClear, IconHandle } from '@douyinfe/semi-icons';
 import { ShowTooltip } from '../typography';
 import { RenderItemProps, Sortable } from '../_sortable';
@@ -73,7 +75,12 @@ export interface TagInputProps {
     value?: string[];
     autoFocus?: boolean;
     'aria-label'?: string;
-    preventScroll?: boolean
+    'aria-labelledby'?: React.AriaAttributes['aria-labelledby'];
+    'aria-errormessage'?: React.AriaAttributes['aria-errormessage'];
+    'aria-describedby'?: React.AriaAttributes['aria-describedby'];
+    'aria-invalid'?: React.AriaAttributes['aria-invalid'];
+    preventScroll?: boolean;
+    'data-agent-ignore'?: string
 }
 
 export interface TagInputState {
@@ -689,7 +696,10 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                 className={tagInputCls}
                 aria-disabled={disabled}
                 aria-label={this.props['aria-label']}
-                aria-invalid={validateStatus === 'error'}
+                aria-labelledby={this.props['aria-labelledby']}
+                aria-errormessage={this.props['aria-errormessage']}
+                aria-describedby={this.props['aria-describedby']}
+                aria-invalid={this.props['aria-invalid'] ?? validateStatus === 'error'}
                 onMouseEnter={e => {
                     this.handleInputMouseEnter(e);
                 }}
@@ -706,6 +716,7 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                     {this.renderTags()}
                     <span ref={this.inputMirrorRef} className={`${prefixCls}-wrapper-inputMirror`} />
                     <Input
+                        data-agent-ignore="true"
                         aria-label={this.props['aria-label'] || 'input value'}
                         ref={this.inputRef as any}
                         className={inputCls}
@@ -732,6 +743,100 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                 </div>
                 {this.renderClearBtn()}
                 {this.renderSuffix()}
+                <AgentComponent
+                    adapter={{
+                        type: 'tag-input',
+                        getElement: () => this.tagInputRef.current,
+                        getMeta: () => {
+                            const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
+                            return {
+                                ...(ownLabel ? { label: ownLabel } : {}),
+                                disabled: Boolean(this.props.disabled),
+                            };
+                        },
+                        getState: () => ({
+                            value: this.state.tagsArray,
+                            ...(this.state.inputValue ? { inputValue: this.state.inputValue } : {}),
+                        }),
+                        actions: {
+                            addTag: {
+                                description: 'Add a tag string',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: { value: { type: 'string' } },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TagInput is disabled.');
+                                    }
+                                    const tag = String(input.value ?? '').trim();
+                                    if (!tag) {
+                                        throw new Error('Tag value must not be empty.');
+                                    }
+                                    const next = [...this.state.tagsArray, tag];
+                                    if (!('value' in this.props)) {
+                                        this.setState({ tagsArray: next, inputValue: '' });
+                                    }
+                                    this.props.onAdd?.([tag]);
+                                    this.props.onChange?.(next);
+                                },
+                            },
+                            removeTag: {
+                                description: 'Remove a tag by its text value',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: { value: { type: 'string' } },
+                                    required: ['value'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TagInput is disabled.');
+                                    }
+                                    const target = String(input.value ?? '');
+                                    const idx = this.state.tagsArray.indexOf(target);
+                                    if (idx < 0) {
+                                        throw new Error(`Tag "${target}" not found.`);
+                                    }
+                                    this.handleTagClose(idx);
+                                },
+                            },
+                            setValue: {
+                                description: 'Replace all tags with the given string array',
+                                inputSchema: {
+                                    type: 'object',
+                                    properties: {
+                                        values: { type: 'array', items: { type: 'string' } },
+                                    },
+                                    required: ['values'],
+                                },
+                                execute: input => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TagInput is disabled.');
+                                    }
+                                    const next = Array.isArray(input.values)
+                                        ? input.values.map(v => String(v))
+                                        : [];
+                                    if (!('value' in this.props)) {
+                                        this.setState({ tagsArray: next, inputValue: '' });
+                                    }
+                                    this.props.onChange?.(next);
+                                },
+                            },
+                            clear: {
+                                description: 'Clear all tags',
+                                execute: () => {
+                                    if (this.props.disabled) {
+                                        throw new Error('TagInput is disabled.');
+                                    }
+                                    this.foundation.handleClearBtn(
+                                        createSyntheticAgentEvent(this.tagInputRef.current)
+                                    );
+                                },
+                            },
+                        },
+                    }}
+                />
             </div>
         );
     }
