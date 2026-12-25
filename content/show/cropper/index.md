@@ -201,7 +201,7 @@ render(<Demo />)
 
 ### 裁切框设置
 
-可通过 `cropperBoxStyle`, `cropperBoxClassName` 自定义裁切框样式。可通过 `showResizeBox` 设置是否展示裁切框边角的调整块。
+可通过 `cropperBoxStyle`, `cropperBoxCls` 自定义裁切框样式。可通过 `showResizeBox` 设置是否展示裁切框边角的调整块。
 
 ```jsx live=true dir=column noInline=true
 import { Cropper, Button, Switch } from '@douyinfe/semi-ui';
@@ -352,7 +352,7 @@ render(<Demo />)
 |-----|------|-----|------|
 | aspectRatio | 裁切框比例 | number | - |
 | className | 类名 | string | - |
-| cropperBoxClassName | 裁切框类名 | string | - |
+| cropperBoxCls | 裁切框类名 | string | - |
 | cropperBoxStyle | 裁切框样式 | CSSProperties | - |
 | defaultAspectRatio | 初始裁切框比例 | number | 1 |
 | imgProps | 透传给原图 img 标签的属性；onLoad 会在内部加载处理后调用，裁剪定位所需样式优先于传入样式 | object | - |
