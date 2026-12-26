@@ -8,8 +8,8 @@ const local: Locale = {
     Pagination: {
         pageSize: 'Số mục mỗi trang: ${pageSize}',
         total: 'Tổng số trang: ${total}',
-        jumpTo: 'Chuyển đến',
-        page: ' Số trang',
+        jumpTo: 'Chuyển đến trang',
+        page: '',
     },
     Modal: {
         confirm: 'Xác nhận',
@@ -21,7 +21,7 @@ const local: Locale = {
     },
     Tabs: {
         close: 'Đóng',
-        more: "Hơn"
+        more: "Thêm"
     },
     TimePicker: {
         placeholder: {
@@ -36,8 +36,8 @@ const local: Locale = {
         // hour: '',
         // minute: '',
         // second: '',
-        AM: 'buổi sáng',
-        PM: 'vào buổi chiều',
+        AM: 'SA',
+        PM: 'CH',
     },
     DatePicker: {
         placeholder: {
@@ -57,20 +57,20 @@ const local: Locale = {
         year: 'năm',
         month: 'tháng',
         day: 'ngày',
-        monthText: '${month} ${year}',
+        monthText: '${month}, ${year}',
         months: {
-            1: 'Một',
-            2: 'Hai',
-            3: 'Ba',
-            4: 'Tư',
-            5: 'Năm',
-            6: 'Sáu',
-            7: 'Bảy',
-            8: 'Tám',
-            9: 'Chín',
-            10: 'Mười',
-            11: 'Mười một',
-            12: 'Mười hai',
+            1: 'Tháng 1',
+            2: 'Tháng 2',
+            3: 'Tháng 3',
+            4: 'Tháng 4',
+            5: 'Tháng 5',
+            6: 'Tháng 6',
+            7: 'Tháng 7',
+            8: 'Tháng 8',
+            9: 'Tháng 9',
+            10: 'Tháng 10',
+            11: 'Tháng 11',
+            12: 'Tháng 12',
         },
         fullMonths: {
             1: 'Tháng Một',
@@ -108,7 +108,7 @@ const local: Locale = {
         expandText: 'Mở rộng Thanh bên',
     },
     Table: {
-        emptyText: 'Không kết quả',
+        emptyText: 'Không có kết quả',
         pageText: 'Hiển thị ${currentStart} đến ${currentEnd} trong tổng số ${total}',
         descend: 'Nhấp để sắp xếp giảm dần',
         ascend: 'Nhấp để sắp xếp tăng dần',
@@ -117,36 +117,39 @@ const local: Locale = {
         resetFilter: 'Đặt lại',
     },
     Select: {
-        emptyText: 'Không kết quả',
-        createText: 'Tạo nên',
+        emptyText: 'Không có kết quả',
+        createText: 'Tạo',
     },
     Tree: {
-        emptyText: 'Không kết quả',
+        emptyText: 'Không có kết quả',
         searchPlaceholder: 'Tìm kiếm',
     },
     Cascader: {
-        emptyText: 'Không kết quả',
+        emptyText: 'Không có kết quả',
     },
     List: {
-        emptyText: 'Không kết quả',
+        emptyText: 'Không có kết quả',
     },
     Calendar: {
         allDay: 'Cả ngày',
-        AM: 'buổi sáng ${time}',
-        PM: 'buổi chiều ${time}',
+        AM: '${time} SA',
+        PM: '${time} CH',
         datestring: '',
-        remaining: '${remained} mặt hàng',
+        remaining: 'Còn ${remained} mục',
     },
     Upload: {
         mainText: 'Nhấp để Tải tệp lên hoặc Kéo tệp vào đây',
         illegalTips: 'Loại tệp này không được hỗ trợ',
-        legalTips: 'Phát hành và bắt đầu tải lên',
+        legalTips: 'Thả ra để bắt đầu tải lên',
         retry: 'Thử lại',
         replace: 'Thay thế tệp',
         clear: 'Xoá',
         selectedFiles: 'Tệp đã chọn',
         illegalSize: 'Kích thước tệp không hợp lệ',
         fail: 'Tải lên không thành công',
+        cropTitle: 'Cắt ảnh',
+        cropOk: 'OK',
+        cropCancel: 'Huỷ bỏ',
     },
     TreeSelect: {
         searchPlaceholder: 'Tìm kiếm',
@@ -160,9 +163,9 @@ const local: Locale = {
     Transfer: {
         emptyLeft: 'Không có dữ liệu',
         emptySearch: 'Không có kết quả tìm kiếm',
-        emptyRight: 'Không có nội dung, kiểm tra từ bên trái',
+        emptyRight: 'Chưa có nội dung, hãy chọn từ bên trái',
         placeholder: 'Tìm kiếm',
-        clear: 'Clear',
+        clear: 'Xóa',
         selectAll: 'Chọn tất cả',
         clearSelectAll: 'Bỏ chọn tất cả',
         total: 'Tổng số mục: ${total}',
@@ -180,7 +183,7 @@ const local: Locale = {
         zoomInTip: 'Phóng to',
         zoomOutTip: 'Thu nhỏ',
         rotateTip: 'Xoay',
-        downloadTip: 'Download',
+        downloadTip: 'Tải xuống',
         adaptiveTip: 'Thích ứng với trang',
         originTip: 'Kích thước ban đầu',
     },
@@ -208,9 +211,9 @@ const local: Locale = {
     VideoPlayer: {
         rateChange: 'Thay đổi tốc độ thành ${rate}',
         qualityChange: 'Thay đổi chất lượng thành ${quality}',
-        routeChange: 'Thay đổi tuyến đường thành ${route}',
-        mirror: 'Gương',
-        cancelMirror: 'Hủy gương',
+        routeChange: 'Chuyển sang nguồn ${route}',
+        mirror: 'Lật ngang',
+        cancelMirror: 'Hủy lật ngang',
         loading: 'Đang tải...',
         stall: 'Tải không thành công',
         noResource: 'Không có tài nguyên',
@@ -218,20 +221,20 @@ const local: Locale = {
     },
     AIChatDialogue: {
         delete: 'Xóa',
-        deleteConfirm: 'Bạn có chắc muốn xóa phiên này không?',
-        deleteContent: 'Phiên này đã được xóa.',
+        deleteConfirm: 'Bạn có chắc muốn xóa tin nhắn này không?',
+        deleteContent: 'Tin nhắn này sẽ bị xóa vĩnh viễn và không thể khôi phục.',
         copySuccess: 'Sao chép thành công',
         loading: 'Đang tải...',
         reasoning: {
-            completed: 'Quá trình đã hoàn thành',
-            thinking: 'Quá trình đang diễn ra...'
+            completed: 'Đã suy luận xong',
+            thinking: 'Đang suy nghĩ...'
         },
-        annotationText: 'thành phần thông tin'
+        annotationText: 'nguồn thông tin'
     },
     Feedback: {
         placeholder: 'Cung cấp thêm phản hồi',
         optionalPlaceholder: 'Cung cấp thêm phản hồi (không bắt buộc)',
-        submit: 'Nộp',
+        submit: 'Gửi',
         cancel: 'Hủy'
     },
     AIChatInput: {
