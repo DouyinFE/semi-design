@@ -7,7 +7,9 @@ import {
     Form,
     Input,
     InputNumber,
+    List,
     Modal,
+    Popconfirm,
     Select,
     Switch,
     Table,
@@ -22,6 +24,7 @@ interface SnapshotNode {
     state?: Record<string, unknown>;
     errors?: string[];
     masked?: boolean;
+    confirm?: string;
     actions: string[];
     children?: SnapshotNode[]
 }
@@ -40,18 +43,29 @@ function flattenNodes(nodes: SnapshotNode[]): SnapshotNode[] {
     return out;
 }
 
-function createBridgeHelpers() {
-    const toolset = createTools();
+function createBridgeHelpers(
+    options?: Parameters<typeof createTools>[0]
+) {
+    const toolset = createTools(options);
     const byName = Object.fromEntries(toolset.tools.map(tool => [tool.name, tool]));
     return {
         dispose: toolset.dispose,
         snapshot: async () => (await byName.ui_snapshot.execute({})) as { components: SnapshotNode[] },
         query: async (input: Record<string, unknown>) =>
             (await byName.ui_query.execute(input)) as { components: Array<Record<string, unknown>> },
+        actRaw: (ref: string, action: string, args?: Record<string, unknown>) =>
+            byName.ui_act.execute({
+                ref,
+                action,
+                ...(args ? { args } : {}),
+            }) as Promise<Record<string, unknown>>,
         act: async (ref: string, action: string, args?: Record<string, unknown>) => {
             let result!: {
-                ok: boolean;
-                changes?: Array<{ ref: string; key: string; value: unknown }>
+                ok?: boolean;
+                status?: string;
+                toolExecuted?: boolean;
+                changes?: Array<{ ref: string; key: string; value: unknown }>;
+                error?: { message: string; code?: string }
             };
             await act(async () => {
                 result = (await byName.ui_act.execute({
@@ -59,8 +73,11 @@ function createBridgeHelpers() {
                     action,
                     ...(args ? { args } : {}),
                 })) as {
-                    ok: boolean;
-                    changes?: Array<{ ref: string; key: string; value: unknown }>
+                    ok?: boolean;
+                    status?: string;
+                    toolExecuted?: boolean;
+                    changes?: Array<{ ref: string; key: string; value: unknown }>;
+                    error?: { message: string; code?: string }
                 };
             });
             return result;
@@ -251,14 +268,16 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             const ddSnap = await bridge.snapshot();
             const ddNodes = flattenNodes(ddSnap.components);
             const dropdown = ddNodes.find(node => node.type === 'dropdown');
+            const exportItem = ddNodes.find(node => node.type === 'menu-item' && node.label === 'Export CSV');
             expect(dropdown).toBeDefined();
+            expect(exportItem).toBeDefined();
             expect(ddNodes.some(node => node.type === 'button' && node.label === 'More Actions')).toBe(true);
-            if (!dropdown) {
-                throw new Error('Expected Dropdown to be registered');
+            if (!dropdown || !exportItem) {
+                throw new Error('Expected Dropdown and menu item to be registered');
             }
 
-            const selectRes = await bridge.act(dropdown.ref, 'select', { item: 'Export CSV' });
-            expect(selectRes.ok).toBe(true);
+            const clickItemRes = await bridge.act(exportItem.ref, 'click');
+            expect(clickItemRes.ok).toBe(true);
             expect(picked).toBe('csv');
         } finally {
             bridge.dispose();
@@ -297,6 +316,327 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             const res = await bridge.act(saveBtn.ref, 'click');
             expect(res.ok).toBe(true);
             expect(clicked).toBe(true);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('redacts password inputs and honors ancestor or direct data-agent-secret on normal Inputs', async () => {
+        const { container } = render(
+            <div>
+                <Input aria-label="Password Mode" mode="password" defaultValue="pw123" />
+                <Input aria-label="Password Type" type="password" defaultValue="pw456" />
+                <div data-agent-secret="true">
+                    <Input aria-label="API Key" defaultValue="sk_live_abc" />
+                </div>
+                <Input aria-label="Access Token" data-agent-secret="true" prefix="sk_" defaultValue="tok_xyz" />
+                <Input aria-label="Nullable Secret" data-agent-secret={null as unknown as string} defaultValue="visible-null" />
+                <Input aria-label="False Secret" data-agent-secret="false" defaultValue="visible-false" />
+                <Input aria-label="Display Name" defaultValue="Alice" />
+            </div>
+        );
+
+        const accessTokenWrapper = container.querySelector('input[aria-label="Access Token"]')?.closest('.semi-input-wrapper');
+        expect(accessTokenWrapper?.hasAttribute('data-agent-secret')).toBe(true);
+
+        const bridge = createBridgeHelpers();
+        try {
+            const snap = await bridge.snapshot();
+            const all = flattenNodes(snap.components);
+            const byLabel = (label: string) => all.find(node => node.type === 'input' && node.label === label);
+
+            expect(byLabel('Password Mode')?.state?.value).toBe('[redacted]');
+            expect(byLabel('Password Type')?.state?.value).toBe('[redacted]');
+            expect(byLabel('API Key')?.state?.value).toBe('[redacted]');
+            expect(byLabel('Access Token')?.state?.value).toBe('[redacted]');
+            expect(byLabel('Nullable Secret')?.state?.value).toBe('visible-null');
+            expect(byLabel('False Secret')?.state?.value).toBe('visible-false');
+            expect(byLabel('Display Name')?.state?.value).toBe('Alice');
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('keeps Table and List counts without exposing raw dataSource records or hidden fields', async () => {
+        render(
+            <div>
+                <Table
+                    pagination={false}
+                    columns={[
+                        { title: 'Customer', dataIndex: 'name' },
+                        {
+                            title: 'Phone',
+                            dataIndex: 'phone',
+                            render: () => '138****5678',
+                        },
+                    ]}
+                    dataSource={[
+                        {
+                            key: '1',
+                            name: 'Alice',
+                            phone: '13812345678',
+                            internalRiskScore: 'HIGH_SECRET_99',
+                        },
+                    ]}
+                />
+                <List
+                    header="Recent Orders"
+                    dataSource={[
+                        {
+                            id: 'ord-1',
+                            title: 'Order #1',
+                            secretNote: 'DO_NOT_EXPOSE_LIST_FIELD',
+                        },
+                    ]}
+                    renderItem={item => <List.Item main={item.title} />}
+                />
+                <List header="Static Items">
+                    <List.Item main="Alpha" />
+                    <List.Item main="Beta" />
+                </List>
+            </div>
+        );
+
+        const bridge = createBridgeHelpers();
+        try {
+            const snap = await bridge.snapshot();
+            const serializedSnap = JSON.stringify(snap);
+            expect(serializedSnap).not.toContain('13812345678');
+            expect(serializedSnap).not.toContain('HIGH_SECRET_99');
+            expect(serializedSnap).not.toContain('DO_NOT_EXPOSE_LIST_FIELD');
+
+            const all = flattenNodes(snap.components);
+            const table = all.find(node => node.type === 'table');
+            const recentList = all.find(node => node.type === 'list' && node.label === 'Recent Orders');
+            const staticList = all.find(node => node.type === 'list' && node.label === 'Static Items');
+
+            expect(table?.state).toEqual({ rowCount: 1 });
+            expect(recentList?.state).toEqual({ count: 1, loading: false });
+            expect(staticList?.state).toEqual({ count: 2, loading: false });
+            if (!table || !recentList) {
+                throw new Error('Expected Table and List components to be registered');
+            }
+
+            const tableDetail = await bridge.query({ ref: table.ref });
+            expect(tableDetail.components[0]?.items).toBeUndefined();
+            expect(JSON.stringify(tableDetail)).not.toContain('13812345678');
+            expect(JSON.stringify(tableDetail)).not.toContain('HIGH_SECRET_99');
+
+            const listDetail = await bridge.query({ ref: recentList.ref });
+            expect(listDetail.components[0]?.items).toBeUndefined();
+            expect(JSON.stringify(listDetail)).not.toContain('DO_NOT_EXPOSE_LIST_FIELD');
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('honors explicit data-agent-confirm on Dropdown items without forcing confirm on all danger items', async () => {
+        const triggered: string[] = [];
+        const confirmMessages: string[] = [];
+        let allowConfirm = false;
+
+        render(
+            <div>
+                <Dropdown
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    render={
+                        <Dropdown.Menu>
+                            <Dropdown.Item
+                                type="danger"
+                                onClick={() => { triggered.push('clear-draft'); }}
+                            >
+                                Clear Draft
+                            </Dropdown.Item>
+                            <Dropdown.Item
+                                type="danger"
+                                data-agent-confirm="Confirm deleting this order?"
+                                onClick={() => { triggered.push('delete-order'); }}
+                            >
+                                Delete Order
+                            </Dropdown.Item>
+                        </Dropdown.Menu>
+                    }
+                >
+                    <Button>Row Actions</Button>
+                </Dropdown>
+                <Dropdown
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    menu={[
+                        {
+                            node: 'item',
+                            name: 'Purge Cache',
+                            'data-agent-confirm': 'Confirm purging cache?',
+                            onClick: () => { triggered.push('purge-cache'); },
+                        } as any,
+                    ]}
+                >
+                    <Button>System Actions</Button>
+                </Dropdown>
+            </div>
+        );
+
+        const bridge = createBridgeHelpers({
+            confirm: ({ message }) => {
+                confirmMessages.push(message);
+                return allowConfirm;
+            },
+        });
+        try {
+            const snap = await bridge.snapshot();
+            const all = flattenNodes(snap.components);
+            const clearDraft = all.find(node => node.type === 'menu-item' && node.label === 'Clear Draft');
+            const deleteOrder = all.find(node => node.type === 'menu-item' && node.label === 'Delete Order');
+            const purgeCache = all.find(node => node.type === 'menu-item' && node.label === 'Purge Cache');
+
+            expect(clearDraft?.confirm).toBeUndefined();
+            expect(deleteOrder?.confirm).toBe('Confirm deleting this order?');
+            expect(purgeCache?.confirm).toBe('Confirm purging cache?');
+            if (!clearDraft || !deleteOrder || !purgeCache) {
+                throw new Error('Expected Dropdown menu items to be registered');
+            }
+
+            // Danger item without explicit data-agent-confirm executes directly without confirmation.
+            const clearRes = await bridge.act(clearDraft.ref, 'click');
+            expect(clearRes.ok).toBe(true);
+            expect(confirmMessages).toEqual([]);
+            expect(triggered).toEqual(['clear-draft']);
+
+            // Explicit data-agent-confirm blocks execution when rejected.
+            const rejectedRes = await bridge.act(deleteOrder.ref, 'click');
+            expect(rejectedRes).toMatchObject({ status: 'rejected', toolExecuted: false });
+            expect(confirmMessages).toEqual(['Confirm deleting this order?']);
+            expect(triggered).toEqual(['clear-draft']);
+
+            // Explicit data-agent-confirm executes once approved (both JSX and menu prop forms).
+            allowConfirm = true;
+            const deleteRes = await bridge.act(deleteOrder.ref, 'click');
+            expect(deleteRes.ok).toBe(true);
+            const purgeRes = await bridge.act(purgeCache.ref, 'click');
+            expect(purgeRes.ok).toBe(true);
+            expect(confirmMessages).toEqual([
+                'Confirm deleting this order?',
+                'Confirm deleting this order?',
+                'Confirm purging cache?',
+            ]);
+            expect(triggered).toEqual(['clear-draft', 'delete-order', 'purge-cache']);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('blocks Popconfirm ok action when okButtonProps.disabled is true or becomes disabled during confirmation', async () => {
+        let confirmed = 0;
+        let confirmPrompts = 0;
+        let resolvePendingConfirm: ((approved: boolean) => void) | undefined;
+
+        const { rerender } = render(
+            <Popconfirm
+                visible
+                trigger="custom"
+                motion={false}
+                title="Delete cluster?"
+                okButtonProps={{ disabled: true }}
+                onConfirm={() => { confirmed += 1; }}
+            >
+                <Button>Delete Cluster</Button>
+            </Popconfirm>
+        );
+
+        const bridge = createBridgeHelpers({
+            confirm: () => {
+                confirmPrompts += 1;
+                return new Promise<boolean>(resolve => {
+                    resolvePendingConfirm = resolve;
+                });
+            },
+        });
+        try {
+            const disabledSnap = await bridge.snapshot();
+            const disabledPop = flattenNodes(disabledSnap.components).find(node => node.type === 'popconfirm');
+            expect(disabledPop).toBeDefined();
+            expect(disabledPop?.state?.okDisabled).toBe(true);
+            expect(disabledPop?.actions).not.toContain('ok');
+            expect(disabledPop?.actions).toContain('cancel');
+            if (!disabledPop) {
+                throw new Error('Expected Popconfirm to be registered');
+            }
+
+            // Disabled ok button cannot be executed and does not even prompt for confirmation.
+            await expect(bridge.act(disabledPop.ref, 'ok')).rejects.toThrow();
+            expect(confirmPrompts).toBe(0);
+            expect(confirmed).toBe(0);
+
+            // Re-enable ok button, start confirmation, then disable ok before approval resolves.
+            rerender(
+                <Popconfirm
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    title="Delete cluster?"
+                    okButtonProps={{ disabled: false }}
+                    onConfirm={() => { confirmed += 1; }}
+                >
+                    <Button>Delete Cluster</Button>
+                </Popconfirm>
+            );
+
+            const enabledSnap = await bridge.snapshot();
+            const enabledPop = flattenNodes(enabledSnap.components).find(node => node.type === 'popconfirm');
+            expect(enabledPop?.actions.some(sig => sig.startsWith('ok'))).toBe(true);
+            if (!enabledPop) {
+                throw new Error('Expected enabled Popconfirm to be registered');
+            }
+
+            const racePromise = bridge.actRaw(enabledPop.ref, 'ok');
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(confirmPrompts).toBe(1);
+
+            rerender(
+                <Popconfirm
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    title="Delete cluster?"
+                    okButtonProps={{ disabled: true }}
+                    onConfirm={() => { confirmed += 1; }}
+                >
+                    <Button>Delete Cluster</Button>
+                </Popconfirm>
+            );
+
+            await act(async () => {
+                resolvePendingConfirm?.(true);
+                await expect(racePromise).rejects.toThrow();
+            });
+            expect(confirmed).toBe(0);
+
+            // When ok remains enabled through approval, onConfirm runs normally.
+            rerender(
+                <Popconfirm
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    title="Delete cluster?"
+                    okButtonProps={{ disabled: false }}
+                    onConfirm={() => { confirmed += 1; }}
+                >
+                    <Button>Delete Cluster</Button>
+                </Popconfirm>
+            );
+
+            let okRes: Record<string, unknown> | undefined;
+            const okPromise = bridge.actRaw(enabledPop.ref, 'ok');
+            await new Promise(resolve => setTimeout(resolve, 0));
+            await act(async () => {
+                resolvePendingConfirm?.(true);
+                okRes = await okPromise;
+            });
+            expect(okRes?.ok).toBe(true);
+            expect(confirmed).toBe(1);
         } finally {
             bridge.dispose();
         }

@@ -18,7 +18,7 @@ import '@douyinfe/semi-foundation/dropdown/dropdown.scss';
 import { noop, get } from 'lodash';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
 import { AgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
+import { extractAgentText } from '../_utils/agent';
 
 const positionSet = strings.POSITION_SET;
 const triggerSet = strings.TRIGGER_SET;
@@ -156,78 +156,6 @@ class Dropdown extends BaseComponent<DropdownProps, DropdownState> {
         } else if (Array.isArray(menu)) {
             content = this.renderMenu();
         }
-        const collectDropdownEntries = () => {
-            const entries: Array<{
-                label: string;
-                disabled?: boolean;
-                danger?: boolean;
-                onSelect?: () => void
-            }> = [];
-            if (Array.isArray(this.props.menu)) {
-                for (const item of this.props.menu) {
-                    if (!item || item.node !== 'item') {
-                        continue;
-                    }
-                    const label = extractAgentText(item.name) ?? extractAgentText((item as any).children);
-                    if (!label) {
-                        continue;
-                    }
-                    entries.push({
-                        label,
-                        ...(item.disabled ? { disabled: true } : {}),
-                        ...(item.type === 'danger' ? { danger: true } : {}),
-                        onSelect: typeof item.onClick === 'function' ? () => item.onClick!(createSyntheticAgentEvent()) : undefined,
-                    });
-                }
-                return entries;
-            }
-            const walkRender = (node: React.ReactNode): void => {
-                React.Children.forEach(node, child => {
-                    if (!React.isValidElement(child)) {
-                        return;
-                    }
-                    const typeName = (child.type as any)?.elementType || (child.type as any)?.name || '';
-                    const props = child.props as Record<string, any>;
-                    if (child.type === DropdownItem || typeName === 'DropdownItem') {
-                        const label = extractAgentText(props.children);
-                        if (label) {
-                            let nestedOnClick: ((e?: any) => void) | undefined;
-                            let nestedDanger = props.type === 'danger';
-                            let nestedDisabled = Boolean(props.disabled);
-                            const findInnerAction = (sub: React.ReactNode): void => {
-                                React.Children.forEach(sub, inner => {
-                                    if (!React.isValidElement(inner)) return;
-                                    const ip = inner.props as Record<string, any>;
-                                    if (typeof ip.onClick === 'function' && !nestedOnClick) {
-                                        nestedOnClick = ip.onClick;
-                                        if (ip.type === 'danger') nestedDanger = true;
-                                        if (ip.disabled) nestedDisabled = true;
-                                    }
-                                    if (ip.children) findInnerAction(ip.children);
-                                });
-                            };
-                            findInnerAction(props.children);
-                            const handler = typeof props.onClick === 'function' ? props.onClick : nestedOnClick;
-                            entries.push({
-                                label,
-                                ...(nestedDisabled ? { disabled: true } : {}),
-                                ...(nestedDanger ? { danger: true } : {}),
-                                onSelect: handler ? () => handler(createSyntheticAgentEvent()) : undefined,
-                            });
-                        }
-                        return;
-                    }
-                    if (props?.children) {
-                        walkRender(props.children);
-                    }
-                });
-            };
-            if (this.props.render) {
-                walkRender(this.props.render);
-            }
-            return entries;
-        };
-
         return (
             <DropdownContext.Provider value={contextValue}>
                 <div ref={this.popRef} className={className} style={style}>
@@ -256,48 +184,7 @@ class Dropdown extends BaseComponent<DropdownProps, DropdownState> {
                             getState: () => ({
                                 open: Boolean(this.state.popVisible),
                             }),
-                            getItems: () =>
-                                collectDropdownEntries().map((entry, index) => ({
-                                    index,
-                                    label: entry.label,
-                                    ...(entry.disabled ? { disabled: true } : {}),
-                                    ...(entry.danger ? { danger: true } : {}),
-                                })),
                             actions: {
-                                select: {
-                                    description: 'Select and trigger a dropdown menu item by label or 0-based index',
-                                    inputSchema: {
-                                        type: 'object',
-                                        properties: {
-                                            item: {
-                                                type: ['string', 'number'],
-                                                description: 'Menu item label (string) or 0-based index (number)',
-                                            },
-                                        },
-                                        required: ['item'],
-                                    },
-                                    execute: input => {
-                                        const entries = collectDropdownEntries();
-                                        const target = input.item;
-                                        const matched =
-                                            typeof target === 'number'
-                                                ? entries[target]
-                                                : entries.find(e => e.label === String(target));
-                                        if (!matched) {
-                                            throw new Error(`Dropdown item "${String(target)}" not found.`);
-                                        }
-                                        if (matched.disabled) {
-                                            throw new Error(`Dropdown item "${matched.label}" is disabled.`);
-                                        }
-                                        if (!matched.onSelect) {
-                                            throw new Error(`Dropdown item "${matched.label}" has no click handler; open the dropdown to interact with its contents.`);
-                                        }
-                                        matched.onSelect();
-                                        if (this.state.popVisible) {
-                                            this.tooltipRef.current?.foundation?.hide?.();
-                                        }
-                                    },
-                                },
                                 close: {
                                     description: 'Close the dropdown menu',
                                     execute: () => {

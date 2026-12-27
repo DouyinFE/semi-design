@@ -222,6 +222,23 @@ export default class Popconfirm extends BaseComponent<PopconfirmProps, Popconfir
             [`${prefixCls}-body-withIcon`]: hasIcon
         });
 
+        const isOkDisabled = () =>
+            Boolean(
+                this.props.disabled ||
+                this.props.okButtonProps?.disabled ||
+                this.props.okButtonProps?.loading ||
+                this.state.confirmLoading
+            );
+        const isCancelDisabled = () =>
+            Boolean(
+                this.props.disabled ||
+                this.props.cancelButtonProps?.disabled ||
+                this.props.cancelButtonProps?.loading ||
+                this.state.cancelLoading
+            );
+        const okDisabled = isOkDisabled();
+        const cancelDisabled = isCancelDisabled();
+
         return (
             /* eslint-disable-next-line jsx-a11y/no-static-element-interactions */
             <div ref={this.popCardRef} className={popCardCls} onClick={this.stopImmediatePropagation} style={style}>
@@ -268,26 +285,47 @@ export default class Popconfirm extends BaseComponent<PopconfirmProps, Popconfir
                             label:
                                 extractAgentText(this.props.title) ||
                                 (typeof this.props.content === 'function' ? undefined : extractAgentText(this.props.content)),
-                            pending: Boolean(this.state.confirmLoading),
+                            disabled: Boolean(this.props.disabled),
+                            pending: Boolean(this.state.confirmLoading || this.state.cancelLoading),
                         }),
                         getState: () => ({
                             open: Boolean(this.state.visible),
+                            ...(isOkDisabled() ? { okDisabled: true } : {}),
+                            ...(isCancelDisabled() ? { cancelDisabled: true } : {}),
                         }),
                         actions: {
-                            ok: {
-                                description: 'Confirm this popconfirm action',
-                                confirm: () => {
-                                    const label =
-                                        extractAgentText(this.props.title) ||
-                                        (typeof this.props.content === 'function' ? undefined : extractAgentText(this.props.content));
-                                    return label ? `Confirm "${label}"?` : 'Confirm this action?';
-                                },
-                                execute: () => this.foundation.handleConfirm(createSyntheticAgentEvent(this.popCardRef.current)),
-                            },
-                            cancel: {
-                                description: 'Cancel and close this popconfirm',
-                                execute: () => this.foundation.handleCancel(createSyntheticAgentEvent(this.popCardRef.current)),
-                            },
+                            ...(!okDisabled
+                                ? {
+                                    ok: {
+                                        description: 'Confirm this popconfirm action',
+                                        confirm: () => {
+                                            const label =
+                                                extractAgentText(this.props.title) ||
+                                                (typeof this.props.content === 'function' ? undefined : extractAgentText(this.props.content));
+                                            return label ? `Confirm "${label}"?` : 'Confirm this action?';
+                                        },
+                                        execute: () => {
+                                            if (isOkDisabled()) {
+                                                throw new Error('Popconfirm confirm button is disabled or loading.');
+                                            }
+                                            return this.foundation.handleConfirm(createSyntheticAgentEvent(this.popCardRef.current));
+                                        },
+                                    },
+                                }
+                                : {}),
+                            ...(!cancelDisabled
+                                ? {
+                                    cancel: {
+                                        description: 'Cancel and close this popconfirm',
+                                        execute: () => {
+                                            if (isCancelDisabled()) {
+                                                throw new Error('Popconfirm cancel button is disabled or loading.');
+                                            }
+                                            return this.foundation.handleCancel(createSyntheticAgentEvent(this.popCardRef.current));
+                                        },
+                                    },
+                                }
+                                : {}),
                         },
                     }}
                 />

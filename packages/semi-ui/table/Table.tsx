@@ -39,7 +39,6 @@ import Spin from '../spin';
 import BaseComponent from '../_base/baseComponent';
 import LocaleConsumer from '../locale/localeConsumer';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText, toAgentSerializable } from '../_utils/agent';
 import ColumnShape from './ColumnShape';
 import getColumns from './getColumns';
 import TableContext, { TableContextProps } from './table-context';
@@ -1812,16 +1811,6 @@ class Table<RecordType extends Record<string, any>> extends BaseComponent<Normal
                             return {
                                 rowCount: rows.length,
                             };
-                        },
-                        getItems: () => {
-                            const rows = Array.isArray(this.state.dataSource) ? this.state.dataSource : [];
-                            return rows.map((row, idx) => {
-                                const summary = toAgentSerializable(row);
-                                if (summary && typeof summary === 'object' && !Array.isArray(summary)) {
-                                    return summary as Record<string, unknown>;
-                                }
-                                return { index: idx, value: summary };
-                            });
                         },
                     }}
                 />
