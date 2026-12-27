@@ -98,9 +98,10 @@ export default class FormatNumeral {
     private truncatePrecision(content: string | number): string {
         // Truncation and selection of rounding methods for processing. function from: truncateMethods
         const cTruncated = this.truncateMethods[this.truncate](Number(content), this.precision);
-        const cArr = cTruncated.toString().split('.');
-        // is an integer then the end number is normalised
-        if (cArr.length === 1) {
+        const cString = cTruncated.toString();
+        const cArr = cString.split('.');
+        // Integers, and exponent notation (e.g. `1.5e-7`) where appended zeros would change the exponent
+        if (cArr.length === 1 || cString.includes('e')) {
             return cTruncated.toFixed(this.precision);
         }
         const cTLength = cArr[1].length;
@@ -108,7 +109,7 @@ export default class FormatNumeral {
         if (cTLength < this.precision) {
             return `${cArr[0]}.${cArr[1]}${'0'.repeat(this.precision - cTLength)}`;
         }
-        return cTruncated.toString();
+        return cString;
     }
 }
 
