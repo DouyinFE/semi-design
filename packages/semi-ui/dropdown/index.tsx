@@ -161,7 +161,7 @@ class Dropdown extends BaseComponent<DropdownProps, DropdownState> {
                 <div ref={this.popRef} className={className} style={style}>
                     <div className={`${prefixCls}-content`} x-semi-prop="render">{content}</div>
                     <AgentComponent
-                        enabled={!(level > 0) && Boolean(this.state.popVisible)}
+                        enabled={Boolean(this.state.popVisible)}
                         adapter={{
                             type: 'dropdown',
                             getElement: () => ({

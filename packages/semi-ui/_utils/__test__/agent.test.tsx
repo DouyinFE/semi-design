@@ -338,6 +338,9 @@ describe('Semi UI @ui-connect/core agent contract', () => {
 
         const accessTokenWrapper = container.querySelector('input[aria-label="Access Token"]')?.closest('.semi-input-wrapper');
         expect(accessTokenWrapper?.hasAttribute('data-agent-secret')).toBe(true);
+        const falseSecretInput = container.querySelector('input[aria-label="False Secret"]');
+        expect(falseSecretInput?.hasAttribute('data-agent-secret')).toBe(false);
+        expect(falseSecretInput?.closest('.semi-input-wrapper')?.hasAttribute('data-agent-secret')).toBe(false);
 
         const bridge = createBridgeHelpers();
         try {
@@ -469,9 +472,10 @@ describe('Semi UI @ui-connect/core agent contract', () => {
                         {
                             node: 'item',
                             name: 'Purge Cache',
+                            active: true,
                             'data-agent-confirm': 'Confirm purging cache?',
                             onClick: () => { triggered.push('purge-cache'); },
-                        } as any,
+                        },
                     ]}
                 >
                     <Button>System Actions</Button>
@@ -495,6 +499,7 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             expect(clearDraft?.confirm).toBeUndefined();
             expect(deleteOrder?.confirm).toBe('Confirm deleting this order?');
             expect(purgeCache?.confirm).toBe('Confirm purging cache?');
+            expect(purgeCache?.state?.selected).toBe(true);
             if (!clearDraft || !deleteOrder || !purgeCache) {
                 throw new Error('Expected Dropdown menu items to be registered');
             }
@@ -523,6 +528,61 @@ describe('Semi UI @ui-connect/core agent contract', () => {
                 'Confirm purging cache?',
             ]);
             expect(triggered).toEqual(['clear-draft', 'delete-order', 'purge-cache']);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('keeps nested Dropdown submenu items unmasked and clickable inside an open Modal', async () => {
+        let nestedPicked = false;
+        render(
+            <Modal visible title="Settings Modal" motion={false}>
+                <Dropdown
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    render={
+                        <Dropdown.Menu>
+                            <Dropdown
+                                visible
+                                trigger="custom"
+                                motion={false}
+                                position="rightTop"
+                                render={
+                                    <Dropdown.Menu>
+                                        <Dropdown.Item
+                                            onClick={() => { nestedPicked = true; }}
+                                        >
+                                            Deep Action
+                                        </Dropdown.Item>
+                                    </Dropdown.Menu>
+                                }
+                            >
+                                <Dropdown.Item>More Submenu</Dropdown.Item>
+                            </Dropdown>
+                        </Dropdown.Menu>
+                    }
+                >
+                    <Button>Open Nested</Button>
+                </Dropdown>
+            </Modal>
+        );
+
+        const bridge = createBridgeHelpers();
+        try {
+            const snap = await bridge.snapshot();
+            const deepItem = flattenNodes(snap.components).find(
+                node => node.type === 'menu-item' && node.label === 'Deep Action'
+            );
+            expect(deepItem).toBeDefined();
+            expect(deepItem?.masked).toBeUndefined();
+            if (!deepItem) {
+                throw new Error('Expected nested submenu item to be registered');
+            }
+
+            const res = await bridge.act(deepItem.ref, 'click');
+            expect(res.ok).toBe(true);
+            expect(nestedPicked).toBe(true);
         } finally {
             bridge.dispose();
         }

@@ -13,6 +13,15 @@ import { extractAgentText } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
+function isAgentSecretProp(value: unknown): boolean {
+    return (
+        value !== undefined &&
+        value !== null &&
+        value !== false &&
+        String(value).trim().toLowerCase() !== 'false'
+    );
+}
+
 const sizeSet = strings.SIZE;
 const statusSet = strings.STATUS;
 const modeSet = strings.MODE;
@@ -510,8 +519,11 @@ class Input extends BaseComponent<InputProps, InputState> {
             [`${prefixCls}-sibling-modebtn`]: mode === 'password',
         });
         const inputValue = value === null || value === undefined ? '' : value;
+        const { 'data-agent-secret': agentSecret, ...inputRest } = rest as Record<string, unknown>;
+        const isDirectSecret = isAgentSecretProp(agentSecret);
         const inputProps: React.InputHTMLAttributes<HTMLInputElement> = {
-            ...rest,
+            ...(inputRest as React.InputHTMLAttributes<HTMLInputElement>),
+            ...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {}),
             style: inputStyle,
             className: inputCls,
             disabled,
@@ -550,12 +562,6 @@ class Input extends BaseComponent<InputProps, InputState> {
 
         // Mirror data-agent-ignore and data-agent-secret onto the outer wrapper so bridge anchor checks honor them.
         const agentIgnore = (rest as Record<string, unknown>)['data-agent-ignore'];
-        const agentSecret = (rest as Record<string, unknown>)['data-agent-secret'];
-        const isDirectSecret =
-            agentSecret !== undefined &&
-            agentSecret !== null &&
-            agentSecret !== false &&
-            String(agentSecret).trim().toLowerCase() !== 'false';
 
         return (
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events,jsx-a11y/no-static-element-interactions
@@ -581,14 +587,10 @@ class Input extends BaseComponent<InputProps, InputState> {
                         type: 'input',
                         getElement: () => this.wrapperRef.current || this.inputRef.current,
                         getMeta: () => {
-                            const currentSecret = (this.props as Record<string, unknown>)['data-agent-secret'];
                             const isSecret =
                                 this.props.mode === 'password' ||
                                 this.props.type === 'password' ||
-                                (currentSecret !== undefined &&
-                                    currentSecret !== null &&
-                                    currentSecret !== false &&
-                                    String(currentSecret).trim().toLowerCase() !== 'false');
+                                isAgentSecretProp((this.props as Record<string, unknown>)['data-agent-secret']);
                             return {
                                 label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
                                 disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),

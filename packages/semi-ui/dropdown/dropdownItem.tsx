@@ -28,7 +28,10 @@ export interface DropdownItemProps extends BaseProps {
     onKeyDown?: (e: React.KeyboardEvent) => void;
     showTick?: boolean;
     /** internal prop, please do not use  */
-    hover?: boolean
+    hover?: boolean;
+    'data-agent-confirm'?: string;
+    'data-agent-ignore'?: string;
+    'data-agent-secret'?: string
 }
 
 const prefixCls = css.PREFIX;
@@ -163,7 +166,7 @@ class DropdownItemInner extends BaseComponent<DropdownItemProps & { innerRef?: R
                             disabled: Boolean(this.props.disabled),
                         }),
                         getState: () => ({
-                            ...(this.props.selected ? { selected: true } : {}),
+                            ...(this.props.selected || this.props.active ? { selected: true } : {}),
                             ...(this.props.type === 'danger' ? { danger: true } : {}),
                         }),
                         actions: hasClick
