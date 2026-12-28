@@ -1198,107 +1198,152 @@ class Cascader extends BaseComponent<CascaderProps, CascaderState> {
             }));
         },
         actions: {
-            setValue: {
-                description: 'Select cascader option(s) by key, value, value path array, or display path',
-                execute: (params?: Record<string, any>) => {
-                    if (this.props.disabled) {
-                        throw new Error('Cascader is disabled');
-                    }
-                    const raw = params?.value ?? params?.key ?? params?.path;
-                    const { keyEntities, checkedKeys, disabledKeys } = this.state;
-                    const { displayProp = 'label', separator = ' / ', multiple, changeOnSelect } = this.props;
-                    const entities = Object.values(keyEntities || {}) as any[];
-                    const isDisabledEntity = (entity: any): boolean => {
-                        if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
-                            return true;
-                        }
-                        const pathKeys: string[] = Array.isArray(entity.path) ? entity.path : [];
-                        return pathKeys.some(k => disabledKeys?.has(k) || keyEntities[k]?.data?.disabled);
-                    };
-                    const getLabelPath = (entity: any) =>
-                        this.foundation
-                            .getItemPropPath(entity.key, displayProp)
-                            .map(extractAgentText)
-                            .filter(Boolean)
-                            .join(separator);
-                    const resolveEntity = (target: any) => {
-                        if (typeof target === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, target)) {
-                            return keyEntities[target];
-                        }
-                        if (Array.isArray(target)) {
-                            const keyByPath = getKeyByValuePath(target);
-                            if (keyByPath && keyEntities[keyByPath]) {
-                                return keyEntities[keyByPath];
+            ...(this.props.multiple
+                ? {
+                    toggle: {
+                        description: 'Toggle a single cascader option by key, value, value path array, or display path',
+                        execute: (params?: Record<string, any>) => {
+                            if (this.props.disabled) {
+                                throw new Error('Cascader is disabled');
                             }
-                            const pathMatches = entities.filter(e =>
-                                isEqual(this.foundation.getItemPropPath(e.key, 'value'), target)
-                            );
-                            if (pathMatches.length > 1) {
-                                throw new Error(`Ambiguous cascader option path: ${JSON.stringify(target)}`);
+                            const raw = params?.value ?? params?.key ?? params?.path;
+                            const { keyEntities, disabledKeys } = this.state;
+                            const { displayProp = 'label', separator = ' / ' } = this.props;
+                            const entities = Object.values(keyEntities || {}) as any[];
+                            const isDisabledEntity = (entity: any): boolean => {
+                                if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
+                                    return true;
+                                }
+                                const pathKeys: string[] = Array.isArray(entity.path) ? entity.path : [];
+                                return pathKeys.some(k => disabledKeys?.has(k) || keyEntities[k]?.data?.disabled);
+                            };
+                            const getLabelPath = (entity: any) =>
+                                this.foundation
+                                    .getItemPropPath(entity.key, displayProp)
+                                    .map(extractAgentText)
+                                    .filter(Boolean)
+                                    .join(separator);
+                            const resolveEntity = (target: any) => {
+                                if (typeof target === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, target)) {
+                                    return keyEntities[target];
+                                }
+                                if (Array.isArray(target)) {
+                                    const keyByPath = getKeyByValuePath(target);
+                                    if (keyByPath && keyEntities[keyByPath]) {
+                                        return keyEntities[keyByPath];
+                                    }
+                                    const pathMatches = entities.filter(e =>
+                                        isEqual(this.foundation.getItemPropPath(e.key, 'value'), target)
+                                    );
+                                    if (pathMatches.length > 1) {
+                                        throw new Error(`Ambiguous cascader option path: ${JSON.stringify(target)}`);
+                                    }
+                                    if (pathMatches.length === 1) {
+                                        return pathMatches[0];
+                                    }
+                                    throw new Error(`Cascader option not found: ${JSON.stringify(target)}`);
+                                }
+                                const exactPathMatches = entities.filter(e => getLabelPath(e) === target);
+                                if (exactPathMatches.length === 1) {
+                                    return exactPathMatches[0];
+                                }
+                                if (exactPathMatches.length > 1) {
+                                    throw new Error(`Ambiguous cascader option path: ${JSON.stringify(target)}`);
+                                }
+                                const matched = resolveAgentOption(
+                                    entities,
+                                    target,
+                                    e => e.data?.value,
+                                    e => extractAgentText(e.data?.label),
+                                    'cascader option'
+                                );
+                                if (!matched) {
+                                    throw new Error(`Cascader option not found: ${JSON.stringify(target)}`);
+                                }
+                                return matched;
+                            };
+                            const entity = resolveEntity(raw);
+                            if (isDisabledEntity(entity)) {
+                                throw new Error(`Cascader option is disabled: ${JSON.stringify(raw)}`);
                             }
-                            if (pathMatches.length === 1) {
-                                return pathMatches[0];
+                            this.foundation.onItemCheckboxClick(entity);
+                        },
+                    },
+                }
+                : {
+                    setValue: {
+                        description: 'Select a single cascader option by key, value, value path array, or display path',
+                        execute: (params?: Record<string, any>) => {
+                            if (this.props.disabled) {
+                                throw new Error('Cascader is disabled');
                             }
-                            throw new Error(`Cascader option not found: ${JSON.stringify(target)}`);
-                        }
-                        const exactPathMatches = entities.filter(e => getLabelPath(e) === target);
-                        if (exactPathMatches.length === 1) {
-                            return exactPathMatches[0];
-                        }
-                        if (exactPathMatches.length > 1) {
-                            throw new Error(`Ambiguous cascader option path: ${JSON.stringify(target)}`);
-                        }
-                        const matched = resolveAgentOption(
-                            entities,
-                            target,
-                            e => e.data?.value,
-                            e => extractAgentText(e.data?.label),
-                            'cascader option'
-                        );
-                        if (!matched) {
-                            throw new Error(`Cascader option not found: ${JSON.stringify(target)}`);
-                        }
-                        return matched;
-                    };
-                    if (multiple) {
-                        const targets = Array.isArray(raw) ? raw : [raw];
-                        const desiredEntities = targets.map(target => {
-                            const matched = resolveEntity(target);
-                            if (isDisabledEntity(matched) && !checkedKeys.has(matched.key)) {
-                                throw new Error(`Cascader option is disabled: ${JSON.stringify(target)}`);
+                            const raw = params?.value ?? params?.key ?? params?.path;
+                            const { keyEntities, disabledKeys } = this.state;
+                            const { displayProp = 'label', separator = ' / ', changeOnSelect } = this.props;
+                            const entities = Object.values(keyEntities || {}) as any[];
+                            const isDisabledEntity = (entity: any): boolean => {
+                                if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
+                                    return true;
+                                }
+                                const pathKeys: string[] = Array.isArray(entity.path) ? entity.path : [];
+                                return pathKeys.some(k => disabledKeys?.has(k) || keyEntities[k]?.data?.disabled);
+                            };
+                            const getLabelPath = (entity: any) =>
+                                this.foundation
+                                    .getItemPropPath(entity.key, displayProp)
+                                    .map(extractAgentText)
+                                    .filter(Boolean)
+                                    .join(separator);
+                            const resolveEntity = (target: any) => {
+                                if (typeof target === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, target)) {
+                                    return keyEntities[target];
+                                }
+                                if (Array.isArray(target)) {
+                                    const keyByPath = getKeyByValuePath(target);
+                                    if (keyByPath && keyEntities[keyByPath]) {
+                                        return keyEntities[keyByPath];
+                                    }
+                                    const pathMatches = entities.filter(e =>
+                                        isEqual(this.foundation.getItemPropPath(e.key, 'value'), target)
+                                    );
+                                    if (pathMatches.length > 1) {
+                                        throw new Error(`Ambiguous cascader option path: ${JSON.stringify(target)}`);
+                                    }
+                                    if (pathMatches.length === 1) {
+                                        return pathMatches[0];
+                                    }
+                                    throw new Error(`Cascader option not found: ${JSON.stringify(target)}`);
+                                }
+                                const exactPathMatches = entities.filter(e => getLabelPath(e) === target);
+                                if (exactPathMatches.length === 1) {
+                                    return exactPathMatches[0];
+                                }
+                                if (exactPathMatches.length > 1) {
+                                    throw new Error(`Ambiguous cascader option path: ${JSON.stringify(target)}`);
+                                }
+                                const matched = resolveAgentOption(
+                                    entities,
+                                    target,
+                                    e => e.data?.value,
+                                    e => extractAgentText(e.data?.label),
+                                    'cascader option'
+                                );
+                                if (!matched) {
+                                    throw new Error(`Cascader option not found: ${JSON.stringify(target)}`);
+                                }
+                                return matched;
+                            };
+                            const entity = resolveEntity(raw);
+                            if (isDisabledEntity(entity)) {
+                                throw new Error(`Cascader option is disabled: ${JSON.stringify(raw)}`);
                             }
-                            return matched;
-                        });
-                        const desiredKeys = new Set(desiredEntities.map(e => e.key));
-                        for (const existingKey of Array.from(checkedKeys)) {
-                            const existingEntity = keyEntities[existingKey];
-                            if (!desiredKeys.has(existingKey) && existingEntity && isDisabledEntity(existingEntity)) {
-                                throw new Error(`Cascader option is disabled: ${String(existingKey)}`);
+                            if (!changeOnSelect && entity.children && entity.children.length > 0) {
+                                throw new Error(`Cascader option "${String(raw)}" is not a leaf node (changeOnSelect is false).`);
                             }
-                        }
-                        for (const existingKey of Array.from(checkedKeys)) {
-                            const existingEntity = keyEntities[existingKey];
-                            if (!desiredKeys.has(existingKey) && existingEntity) {
-                                this.foundation.onItemCheckboxClick(existingEntity);
-                            }
-                        }
-                        for (const entity of desiredEntities) {
-                            if (!this.state.checkedKeys.has(entity.key)) {
-                                this.foundation.onItemCheckboxClick(entity);
-                            }
-                        }
-                        return;
-                    }
-                    const entity = resolveEntity(raw);
-                    if (isDisabledEntity(entity)) {
-                        throw new Error(`Cascader option is disabled: ${JSON.stringify(raw)}`);
-                    }
-                    if (!changeOnSelect && entity.children && entity.children.length > 0) {
-                        throw new Error(`Cascader option "${String(raw)}" is not a leaf node (changeOnSelect is false).`);
-                    }
-                    this.foundation.handleItemClick(createSyntheticAgentEvent(this.triggerRef.current) as any, entity);
-                },
-            },
+                            this.foundation.handleItemClick(createSyntheticAgentEvent(this.triggerRef.current) as any, entity);
+                        },
+                    },
+                }),
             clear: {
                 description: 'Clear selected value',
                 execute: () => {

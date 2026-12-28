@@ -1671,79 +1671,82 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
             }));
         },
         actions: {
-            setValue: {
-                description: 'Select tree option(s) by key, value, or label',
-                execute: (params?: Record<string, any>) => {
-                    if (this.props.disabled) {
-                        throw new Error('TreeSelect is disabled');
-                    }
-                    const raw = params?.value ?? params?.key ?? params?.label;
-                    const { keyEntities, checkedKeys, realCheckedKeys, disabledKeys } = this.state;
-                    const { multiple, checkRelation } = this.props;
-                    const entities = Object.values(keyEntities || {}) as any[];
-                    const resolveEntity = (target: any) => {
-                        if (typeof target === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, target)) {
-                            return keyEntities[target];
-                        }
-                        const matched = resolveAgentOption(
-                            entities,
-                            target,
-                            entity => entity.data?.value,
-                            entity => extractAgentText(entity.data?.label),
-                            'TreeSelect option'
-                        );
-                        if (!matched) {
-                            throw new Error(`TreeSelect option not found: ${String(target)}`);
-                        }
-                        return matched;
-                    };
-                    const isEntityDisabled = (entity: any) =>
-                        Boolean(disabledKeys?.has(entity.key) || entity.data?.disabled);
-                    const makeTreeNode = (entity: any) => ({
-                        ...entity.data,
-                        eventKey: entity.key,
-                        pos: entity.pos,
-                        data: entity.data,
-                    });
-                    const evt = createSyntheticAgentEvent(this.triggerRef.current) as any;
-                    if (multiple) {
-                        const targets = Array.isArray(raw) ? raw : [raw];
-                        const currentSet = checkRelation === 'related' ? checkedKeys : realCheckedKeys;
-                        const desiredEntities = targets.map(target => {
-                            const matched = resolveEntity(target);
-                            if (isEntityDisabled(matched) && !currentSet.has(matched.key)) {
-                                throw new Error(`TreeSelect option is disabled: ${String(target)}`);
+            ...(this.props.multiple
+                ? {
+                    toggle: {
+                        description: 'Toggle a single tree option by key, value, or label',
+                        execute: (params?: Record<string, any>) => {
+                            if (this.props.disabled) {
+                                throw new Error('TreeSelect is disabled');
                             }
-                            return matched;
-                        });
-                        const desiredKeys = new Set(desiredEntities.map(e => e.key));
-                        for (const existingKey of Array.from(currentSet)) {
-                            if (!desiredKeys.has(existingKey) && keyEntities[existingKey]) {
-                                if (isEntityDisabled(keyEntities[existingKey])) {
-                                    throw new Error(`TreeSelect option is disabled: ${String(existingKey)}`);
-                                }
+                            const raw = params?.value ?? params?.key ?? params?.label;
+                            const { keyEntities, checkedKeys, realCheckedKeys, disabledKeys } = this.state;
+                            const { checkRelation } = this.props;
+                            const entities = Object.values(keyEntities || {}) as any[];
+                            const entity =
+                                typeof raw === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, raw)
+                                    ? keyEntities[raw]
+                                    : resolveAgentOption(
+                                        entities,
+                                        raw,
+                                        item => item.data?.value,
+                                        item => extractAgentText(item.data?.label),
+                                        'TreeSelect option'
+                                    );
+                            if (!entity) {
+                                throw new Error(`TreeSelect option not found: ${String(raw)}`);
                             }
-                        }
-                        for (const existingKey of Array.from(currentSet)) {
-                            if (!desiredKeys.has(existingKey) && keyEntities[existingKey]) {
-                                this.foundation.handleNodeSelect(evt, makeTreeNode(keyEntities[existingKey]));
+                            if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
+                                throw new Error(`TreeSelect option is disabled: ${String(raw)}`);
                             }
-                        }
-                        for (const entity of desiredEntities) {
-                            const liveSet = checkRelation === 'related' ? this.state.checkedKeys : this.state.realCheckedKeys;
-                            if (!liveSet.has(entity.key)) {
-                                this.foundation.handleNodeSelect(evt, makeTreeNode(entity));
+                            const currentSet = checkRelation === 'related' ? checkedKeys : realCheckedKeys;
+                            const evt = createSyntheticAgentEvent(this.triggerRef.current) as any;
+                            this.foundation.handleNodeSelect(evt, {
+                                ...entity.data,
+                                eventKey: entity.key,
+                                pos: entity.pos,
+                                data: entity.data,
+                                checked: Boolean(currentSet?.has(entity.key)),
+                            });
+                        },
+                    },
+                }
+                : {
+                    setValue: {
+                        description: 'Select a single tree option by key, value, or label',
+                        execute: (params?: Record<string, any>) => {
+                            if (this.props.disabled) {
+                                throw new Error('TreeSelect is disabled');
                             }
-                        }
-                        return;
-                    }
-                    const entity = resolveEntity(raw);
-                    if (isEntityDisabled(entity)) {
-                        throw new Error(`TreeSelect option is disabled: ${String(raw)}`);
-                    }
-                    this.foundation.handleNodeSelect(evt, makeTreeNode(entity));
-                },
-            },
+                            const raw = params?.value ?? params?.key ?? params?.label;
+                            const { keyEntities, disabledKeys } = this.state;
+                            const entities = Object.values(keyEntities || {}) as any[];
+                            const entity =
+                                typeof raw === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, raw)
+                                    ? keyEntities[raw]
+                                    : resolveAgentOption(
+                                        entities,
+                                        raw,
+                                        item => item.data?.value,
+                                        item => extractAgentText(item.data?.label),
+                                        'TreeSelect option'
+                                    );
+                            if (!entity) {
+                                throw new Error(`TreeSelect option not found: ${String(raw)}`);
+                            }
+                            if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
+                                throw new Error(`TreeSelect option is disabled: ${String(raw)}`);
+                            }
+                            const evt = createSyntheticAgentEvent(this.triggerRef.current) as any;
+                            this.foundation.handleNodeSelect(evt, {
+                                ...entity.data,
+                                eventKey: entity.key,
+                                pos: entity.pos,
+                                data: entity.data,
+                            });
+                        },
+                    },
+                }),
             clear: {
                 description: 'Clear selected value',
                 execute: () => {

@@ -30,6 +30,7 @@ import {
     Tooltip,
     Transfer,
     Tree,
+    TreeSelect,
 } from '../../index';
 
 interface SnapshotNode {
@@ -1392,6 +1393,91 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             expect(cancelRes.ok).toBe(true);
             expect(cancelCustomCalled).toBe(1);
             expect(cancelDefaultCalled).toBe(0);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('uses atomic single-item toggle for controlled multiple TreeSelect and Cascader without emitting duplicate onChange calls', async () => {
+        const treeChanges: unknown[] = [];
+        const cascaderChanges: unknown[] = [];
+
+        function ControlledMultiSelectors() {
+            const [treeVal, setTreeVal] = useState<string[]>(['one']);
+            const [cascaderVal, setCascaderVal] = useState<string[][]>([['us', 'ny']]);
+            return (
+                <div>
+                    <TreeSelect
+                        aria-label="Multi Tree"
+                        multiple
+                        value={treeVal}
+                        onChange={val => {
+                            const next = Array.isArray(val) ? val.map(String) : [];
+                            treeChanges.push(next);
+                            setTreeVal(next);
+                        }}
+                        treeData={[
+                            { key: 'k1', value: 'one', label: 'One' },
+                            { key: 'k2', value: 'two', label: 'Two' },
+                        ]}
+                    />
+                    <Cascader
+                        aria-label="Multi Cascader"
+                        multiple
+                        value={cascaderVal}
+                        onChange={val => {
+                            const next = Array.isArray(val) ? (val as string[][]) : [];
+                            cascaderChanges.push(next);
+                            setCascaderVal(next);
+                        }}
+                        treeData={[
+                            {
+                                value: 'us',
+                                label: 'US',
+                                children: [
+                                    { value: 'ny', label: 'New York' },
+                                    { value: 'sf', label: 'San Francisco' },
+                                ],
+                            },
+                        ]}
+                    />
+                </div>
+            );
+        }
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(<ControlledMultiSelectors />);
+            const snap = await bridge.snapshot();
+            const all = flattenNodes(snap.components);
+            const multiTree = all.find(n => n.type === 'tree-select' && n.label === 'Multi Tree');
+            const multiCascader = all.find(n => n.type === 'cascader' && n.label === 'Multi Cascader');
+
+            expect(multiTree?.actions).toContain('toggle');
+            expect(multiTree?.actions).not.toContain('setValue');
+            expect(multiCascader?.actions).toContain('toggle');
+            expect(multiCascader?.actions).not.toContain('setValue');
+            if (!multiTree || !multiCascader) {
+                throw new Error('Expected controlled multiple TreeSelect and Cascader');
+            }
+
+            // TreeSelect: uncheck 'one' then check 'two' -> each toggle emits exactly one onChange.
+            const t1 = await bridge.act(multiTree.ref, 'toggle', { value: 'one' });
+            expect(t1.ok).toBe(true);
+            expect(treeChanges).toEqual([[]]);
+
+            const t2 = await bridge.act(multiTree.ref, 'toggle', { value: 'two' });
+            expect(t2.ok).toBe(true);
+            expect(treeChanges).toEqual([[], ['two']]);
+
+            // Cascader: uncheck 'ny' then check 'sf' -> each toggle emits exactly one onChange.
+            const c1 = await bridge.act(multiCascader.ref, 'toggle', { value: ['us', 'ny'] });
+            expect(c1.ok).toBe(true);
+            expect(cascaderChanges).toEqual([[]]);
+
+            const c2 = await bridge.act(multiCascader.ref, 'toggle', { value: ['us', 'sf'] });
+            expect(c2.ok).toBe(true);
+            expect(cascaderChanges).toEqual([[], [['us', 'sf']]]);
         } finally {
             bridge.dispose();
         }
