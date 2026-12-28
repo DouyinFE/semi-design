@@ -11,7 +11,6 @@ import { isEmptyChildren } from '../_base/reactUtils';
 import Row from '../grid/row';
 import { cloneDeep, getDefaultPropsFromGlobalConfig } from '../_utils/index';
 import { AgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent } from '../_utils/agent';
 import Slot from './slot';
 import Section from './section';
 import Label from './label';
@@ -386,46 +385,6 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
             };
         },
         actions: {
-            submit: {
-                description: 'Submit the form',
-                execute: async () => {
-                    if (this.props.disabled) {
-                        throw new Error('Form is disabled');
-                    }
-                    const formEl = this.formRef.current;
-                    if (formEl && !this.props.noValidate) {
-                        const valid =
-                            typeof formEl.reportValidity === 'function'
-                                ? formEl.reportValidity()
-                                : typeof formEl.checkValidity === 'function'
-                                    ? formEl.checkValidity()
-                                    : true;
-                        if (!valid) {
-                            throw new Error('Form native constraint validation failed.');
-                        }
-                    }
-                    const submitEvent = createSyntheticAgentEvent(formEl) as React.FormEvent<HTMLFormElement>;
-                    let resolvedValues: Values;
-                    try {
-                        resolvedValues = await this.foundation.validate();
-                    } catch (errors) {
-                        const currentState = this.foundation.getFormState(true);
-                        this.props.onSubmitFail(
-                            cloneDeep(errors) as Record<keyof Values, ReactFieldError>,
-                            currentState.values,
-                            submitEvent
-                        );
-                        const errorCount =
-                            errors && typeof errors === 'object' ? Object.keys(errors).length : 0;
-                        throw new Error(
-                            errorCount > 0
-                                ? `Form validation failed (${errorCount} field${errorCount > 1 ? 's' : ''} invalid).`
-                                : 'Form validation failed.'
-                        );
-                    }
-                    await this.props.onSubmit(cloneDeep(resolvedValues), submitEvent);
-                },
-            },
             reset: {
                 description: 'Reset form fields',
                 execute: () => {

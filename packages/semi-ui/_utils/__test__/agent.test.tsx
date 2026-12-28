@@ -177,20 +177,24 @@ describe('Semi UI @ui-connect/core agent contract', () => {
                         rules={[{ required: true, message: 'Work email is required' }]}
                     />
                     <Form.Rating field="score" label="Satisfaction" initValue={3} />
+                    <Button htmlType="submit">Submit Profile</Button>
                 </Form>
             );
             const snap1 = await bridge.snapshot();
             const all1 = flattenNodes(snap1.components);
             const form = all1.find(node => node.type === 'form');
             const rating = all1.find(node => node.type === 'rating');
+            const submitBtn = all1.find(node => node.type === 'button' && node.label === 'Submit Profile');
 
             expect(form).toBeDefined();
+            expect(form?.actions).not.toContain('submit');
             expect(rating?.label).toBe('Satisfaction');
-            if (!form) {
-                throw new Error('Expected Form to be registered');
+            if (!form || !submitBtn) {
+                throw new Error('Expected Form and submit button to be registered');
             }
 
-            await expect(bridge.act(form.ref, 'submit')).rejects.toThrow(/validation failed/i);
+            await bridge.act(submitBtn.ref, 'click');
+            await new Promise(resolve => setTimeout(resolve, 20));
 
             const snap2 = await bridge.snapshot();
             const emailInput = flattenNodes(snap2.components).find(
@@ -716,7 +720,7 @@ describe('Semi UI @ui-connect/core agent contract', () => {
         }
     });
 
-    it('awaits async Form validation on submit and does not leak secret field errors on parent Form state', async () => {
+    it('does not leak secret field errors on parent Form state when submitting via submit button', async () => {
         let shouldPass = false;
         const submitted: Array<Record<string, unknown>> = [];
         const failed: Array<Record<string, unknown>> = [];
@@ -739,18 +743,22 @@ describe('Semi UI @ui-connect/core agent contract', () => {
                             return shouldPass ? '' : `Key ${val} is rejected`;
                         }}
                     />
+                    <Button htmlType="submit">Save Key</Button>
                 </Form>
             );
 
             const snap1 = await bridge.snapshot();
-            const form = flattenNodes(snap1.components).find(node => node.type === 'form');
+            const all1 = flattenNodes(snap1.components);
+            const form = all1.find(node => node.type === 'form');
+            const saveBtn = all1.find(node => node.type === 'button' && node.label === 'Save Key');
             expect(form).toBeDefined();
-            if (!form) {
-                throw new Error('Expected Form to be registered');
+            expect(form?.actions).not.toContain('submit');
+            if (!form || !saveBtn) {
+                throw new Error('Expected Form and Save Key button to be registered');
             }
 
-            // Async validation failure must reject ui_act and trigger onSubmitFail without calling onSubmit.
-            await expect(bridge.act(form.ref, 'submit')).rejects.toThrow(/validation failed/i);
+            await bridge.act(saveBtn.ref, 'click');
+            await new Promise(resolve => setTimeout(resolve, 50));
             expect(submitted).toHaveLength(0);
             expect(failed).toHaveLength(1);
 
@@ -763,10 +771,11 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             expect(formAfterFail?.state?.errors).toBeUndefined();
             expect(secretInput?.errors).toEqual(['[redacted]']);
 
-            // Once async validation passes, submit resolves with ok: true and triggers onSubmit.
+            // Once async validation passes, clicking Save Key triggers onSubmit.
             shouldPass = true;
-            const okRes = await bridge.act(form.ref, 'submit');
+            const okRes = await bridge.act(saveBtn.ref, 'click');
             expect(okRes.ok).toBe(true);
+            await new Promise(resolve => setTimeout(resolve, 50));
             expect(submitted).toEqual([{ apiKey: 'sk_live_999' }]);
         } finally {
             bridge.dispose();
@@ -878,66 +887,56 @@ describe('Semi UI @ui-connect/core agent contract', () => {
         }
     });
 
-    it('runs native HTML constraint validation and passes synthetic submit event to Form callbacks', async () => {
-        const submitEvents: unknown[] = [];
-        const failEvents: unknown[] = [];
+    it('prevents bypassing a disabled submit button via Form and routes submission through the actual button', async () => {
+        const submitted: Array<Record<string, unknown>> = [];
 
         const bridge = createBridgeHelpers();
         try {
             const { rerender } = render(
                 <Form
-                    aria-label="Native Constraint Form"
-                    onSubmit={(_values, e) => { submitEvents.push(e); }}
-                    onSubmitFail={(_errors, _values, e) => { failEvents.push(e); }}
+                    aria-label="Guarded Submit Form"
+                    onSubmit={values => { submitted.push(values as Record<string, unknown>); }}
                 >
-                    <input aria-label="Native Required" required defaultValue="" />
                     <Form.Input field="title" label="Title" initValue="Hello" />
+                    <Button htmlType="submit" disabled>Save Draft</Button>
                 </Form>
             );
 
             const snap1 = await bridge.snapshot();
-            const form1 = flattenNodes(snap1.components).find(node => node.type === 'form');
-            if (!form1) {
-                throw new Error('Expected Form to be registered');
+            const all1 = flattenNodes(snap1.components);
+            const form = all1.find(node => node.type === 'form');
+            const disabledBtn = all1.find(node => node.type === 'button' && node.label === 'Save Draft');
+            expect(form?.actions).not.toContain('submit');
+            expect(disabledBtn?.actions).toEqual([]);
+            if (!form || !disabledBtn) {
+                throw new Error('Expected Form and disabled Save Draft button');
             }
 
-            // Native HTML constraint validation must block submit when required input is empty.
-            await expect(bridge.act(form1.ref, 'submit')).rejects.toThrow(/validation failed/i);
-            expect(submitEvents).toHaveLength(0);
+            await expect(bridge.act(form.ref, 'submit')).rejects.toThrow();
+            await expect(bridge.act(disabledBtn.ref, 'click')).rejects.toThrow();
+            expect(submitted).toHaveLength(0);
 
-            // Once native constraint is satisfied, Semi validation failure triggers onSubmitFail with event.
             rerender(
                 <Form
-                    aria-label="Native Constraint Form"
-                    onSubmit={(_values, e) => { submitEvents.push(e); }}
-                    onSubmitFail={(_errors, _values, e) => { failEvents.push(e); }}
+                    aria-label="Guarded Submit Form"
+                    onSubmit={values => { submitted.push(values as Record<string, unknown>); }}
                 >
-                    <input aria-label="Native Required" required defaultValue="ok" />
-                    <Form.Input
-                        field="title"
-                        label="Title"
-                        rules={[{ required: true, message: 'Title required' }]}
-                    />
+                    <Form.Input field="title" label="Title" initValue="Hello" />
+                    <Button htmlType="submit">Save Draft</Button>
                 </Form>
             );
 
-            const titleInput = flattenNodes((await bridge.snapshot()).components).find(
-                node => node.type === 'input' && node.label === 'Title'
+            const snap2 = await bridge.snapshot();
+            const enabledBtn = flattenNodes(snap2.components).find(
+                node => node.type === 'button' && node.label === 'Save Draft'
             );
-            if (!titleInput) {
-                throw new Error('Expected Title input');
+            if (!enabledBtn) {
+                throw new Error('Expected enabled Save Draft button');
             }
-            await bridge.act(titleInput.ref, 'clear');
-
-            await expect(bridge.act(form1.ref, 'submit')).rejects.toThrow(/validation failed/i);
-            expect(failEvents).toHaveLength(1);
-            expect(failEvents[0]).toBeDefined();
-
-            await bridge.act(titleInput.ref, 'setValue', { value: 'Filled' });
-            const okRes = await bridge.act(form1.ref, 'submit');
+            const okRes = await bridge.act(enabledBtn.ref, 'click');
             expect(okRes.ok).toBe(true);
-            expect(submitEvents).toHaveLength(1);
-            expect(submitEvents[0]).toBeDefined();
+            await new Promise(resolve => setTimeout(resolve, 20));
+            expect(submitted).toEqual([{ title: 'Hello' }]);
         } finally {
             bridge.dispose();
         }
@@ -1478,6 +1477,97 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             const c2 = await bridge.act(multiCascader.ref, 'toggle', { value: ['us', 'sf'] });
             expect(c2.ok).toBe(true);
             expect(cascaderChanges).toEqual([[], [['us', 'sf']]]);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('redacts nested data-agent-secret in Tabs text, omits setValue on needConfirm/inputReadOnly DatePicker, invokes onClear on Input/TextArea, and honors TreeSelect keyMaps', async () => {
+        let inputCleared = 0;
+        let textAreaCleared = 0;
+        const treeSelected: unknown[] = [];
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <div>
+                    <Tabs defaultActiveKey="t1">
+                        <Tabs.TabPane
+                            itemKey="t1"
+                            tab={
+                                <span>
+                                    Ticket <span data-agent-secret="true">13800138000</span>
+                                </span>
+                            }
+                        >
+                            Ticket content
+                        </Tabs.TabPane>
+                    </Tabs>
+                    <DatePicker aria-label="Confirm Picker" type="dateTime" needConfirm />
+                    <DatePicker aria-label="ReadOnly Input Picker" inputReadOnly />
+                    <Input
+                        aria-label="Filter Input"
+                        defaultValue="abc"
+                        showClear
+                        onClear={() => { inputCleared += 1; }}
+                    />
+                    <TextArea
+                        aria-label="Filter Note"
+                        defaultValue="xyz"
+                        showClear
+                        onClear={() => { textAreaCleared += 1; }}
+                    />
+                    <TreeSelect
+                        aria-label="Org Picker"
+                        defaultValue="dept-eng"
+                        keyMaps={{ key: 'nodeId', value: 'deptId', label: 'name' }}
+                        onChange={val => { treeSelected.push(val); }}
+                        treeData={[
+                            { nodeId: 'n1', deptId: 'dept-eng', name: 'Engineering' } as any,
+                            { nodeId: 'n2', deptId: 'dept-ops', name: 'Operations' } as any,
+                        ]}
+                    />
+                </div>
+            );
+
+            const snap = await bridge.snapshot();
+            expect(JSON.stringify(snap)).not.toContain('13800138000');
+
+            const all = flattenNodes(snap.components);
+            const tabs = all.find(n => n.type === 'tabs');
+            const confirmPicker = all.find(n => n.type === 'date-picker' && n.label === 'Confirm Picker');
+            const readonlyPicker = all.find(n => n.type === 'date-picker' && n.label === 'ReadOnly Input Picker');
+            const filterInput = all.find(n => n.type === 'input' && n.label === 'Filter Input');
+            const filterNote = all.find(n => n.type === 'textarea' && n.label === 'Filter Note');
+            const orgPicker = all.find(n => n.type === 'tree-select' && n.label === 'Org Picker');
+
+            if (!tabs || !confirmPicker || !readonlyPicker || !filterInput || !filterNote || !orgPicker) {
+                throw new Error('Expected Tabs, DatePickers, Input, TextArea, and TreeSelect');
+            }
+
+            // Tabs ui_query preserves non-secret title while stripping nested data-agent-secret text.
+            const tabDetail = await bridge.query({ ref: tabs.ref });
+            expect(JSON.stringify(tabDetail)).not.toContain('13800138000');
+            expect(tabDetail.components[0]?.items).toEqual([{ key: 't1', label: 'Ticket' }]);
+
+            // DatePicker omits setValue when needConfirm or inputReadOnly is set.
+            expect(confirmPicker.actions.some(a => a.startsWith('setValue'))).toBe(false);
+            expect(readonlyPicker.actions.some(a => a.startsWith('setValue'))).toBe(false);
+
+            // Input and TextArea clear actions trigger onClear.
+            const clearInputRes = await bridge.act(filterInput.ref, 'clear');
+            expect(clearInputRes.ok).toBe(true);
+            expect(inputCleared).toBe(1);
+
+            const clearNoteRes = await bridge.act(filterNote.ref, 'clear');
+            expect(clearNoteRes.ok).toBe(true);
+            expect(textAreaCleared).toBe(1);
+
+            // TreeSelect reads mapped value (deptId) and selects by mapped label (name).
+            expect(orgPicker.state?.value).toBe('dept-eng');
+            const selectOrgRes = await bridge.act(orgPicker.ref, 'setValue', { value: 'Operations' });
+            expect(selectOrgRes.ok).toBe(true);
+            expect(treeSelected).toEqual(['dept-ops']);
         } finally {
             bridge.dispose();
         }

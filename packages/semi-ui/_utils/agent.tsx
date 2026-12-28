@@ -57,7 +57,10 @@ export function extractAgentText(node: React.ReactNode): string | undefined {
             return;
         }
         if (React.isValidElement(item)) {
-            const props = item.props as { children?: React.ReactNode; text?: unknown } | null;
+            const props = item.props as (Record<string, unknown> & { children?: React.ReactNode; text?: unknown }) | null;
+            if (props && (isAgentSecretProp(props['data-agent-secret']) || isAgentSecretProp(props['data-agent-ignore']))) {
+                return;
+            }
             if (props && typeof props.text === 'string' && props.text.trim()) {
                 parts.push(props.text.trim());
                 return;

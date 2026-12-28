@@ -9,7 +9,7 @@ import '@douyinfe/semi-foundation/input/input.scss';
 import { isString, noop, isFunction, isUndefined } from 'lodash';
 import { IconClear, IconEyeOpened, IconEyeClosedSolid } from '@douyinfe/semi-icons';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText, isAgentSecretProp } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, isAgentSecretProp } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -636,11 +636,9 @@ class Input extends BaseComponent<InputProps, InputState> {
                     if (this.props.disabled || this.props.readonly || this.props.readOnly) {
                         throw new Error('Input is disabled or read-only.');
                     }
-                    const syntheticEvent = {
-                        target: { value: '' },
-                        currentTarget: { value: '' },
-                    } as React.ChangeEvent<HTMLInputElement>;
-                    this.foundation.handleChange('', syntheticEvent);
+                    this.foundation.handleClear(
+                        createSyntheticAgentEvent(this.inputRef.current || this.wrapperRef.current)
+                    );
                 },
             },
         },

@@ -1641,12 +1641,14 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
             };
         },
         getState: () => {
-            const { multiple, checkRelation } = this.props;
+            const { multiple, checkRelation, keyMaps } = this.props;
             const { selectedKeys, checkedKeys, realCheckedKeys, keyEntities, isOpen } = this.state;
+            const getEntityValue = (key: string) =>
+                keyEntities[key]?.data ? getValueOrKey(keyEntities[key].data, keyMaps) : key;
             if (multiple) {
                 const keys = Array.from(checkRelation === 'related' ? checkedKeys : realCheckedKeys);
                 return {
-                    value: keys.map(k => toAgentSerializable(keyEntities[k]?.data?.value ?? k)),
+                    value: keys.map(k => toAgentSerializable(getEntityValue(k))),
                     keys,
                     open: Boolean(isOpen),
                     multiple: true,
@@ -1654,7 +1656,7 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
             }
             const selectedKey = selectedKeys[0];
             return {
-                value: selectedKey != null ? toAgentSerializable(keyEntities[selectedKey]?.data?.value ?? selectedKey) : null,
+                value: selectedKey != null ? toAgentSerializable(getEntityValue(selectedKey)) : null,
                 key: selectedKey ?? null,
                 open: Boolean(isOpen),
                 multiple: false,
@@ -1662,11 +1664,14 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
         },
         getItems: () => {
             const { keyEntities, expandedKeys, disabledKeys } = this.state;
+            const { keyMaps, treeNodeLabelProp } = this.props;
+            const labelField = get(keyMaps, 'label', treeNodeLabelProp || 'label');
+            const disabledField = get(keyMaps, 'disabled', 'disabled');
             return Object.values(keyEntities || {}).map((entity: any) => ({
                 key: entity.key,
-                value: toAgentSerializable(entity.data?.value),
-                label: extractAgentText(entity.data?.label),
-                disabled: Boolean(disabledKeys?.has(entity.key) || entity.data?.disabled),
+                value: toAgentSerializable(entity.data ? getValueOrKey(entity.data, keyMaps) : undefined),
+                label: extractAgentText(get(entity.data, labelField)),
+                disabled: Boolean(disabledKeys?.has(entity.key) || get(entity.data, disabledField)),
                 expanded: expandedKeys ? expandedKeys.has(entity.key) : false,
             }));
         },
@@ -1681,7 +1686,9 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                             }
                             const raw = params?.value ?? params?.key ?? params?.label;
                             const { keyEntities, checkedKeys, realCheckedKeys, disabledKeys } = this.state;
-                            const { checkRelation } = this.props;
+                            const { checkRelation, keyMaps, treeNodeLabelProp } = this.props;
+                            const labelField = get(keyMaps, 'label', treeNodeLabelProp || 'label');
+                            const disabledField = get(keyMaps, 'disabled', 'disabled');
                             const entities = Object.values(keyEntities || {}) as any[];
                             const entity =
                                 typeof raw === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, raw)
@@ -1689,14 +1696,14 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                                     : resolveAgentOption(
                                         entities,
                                         raw,
-                                        item => item.data?.value,
-                                        item => extractAgentText(item.data?.label),
+                                        item => (item.data ? getValueOrKey(item.data, keyMaps) : undefined),
+                                        item => extractAgentText(get(item.data, labelField)),
                                         'TreeSelect option'
                                     );
                             if (!entity) {
                                 throw new Error(`TreeSelect option not found: ${String(raw)}`);
                             }
-                            if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
+                            if (disabledKeys?.has(entity.key) || get(entity.data, disabledField)) {
                                 throw new Error(`TreeSelect option is disabled: ${String(raw)}`);
                             }
                             const currentSet = checkRelation === 'related' ? checkedKeys : realCheckedKeys;
@@ -1720,6 +1727,9 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                             }
                             const raw = params?.value ?? params?.key ?? params?.label;
                             const { keyEntities, disabledKeys } = this.state;
+                            const { keyMaps, treeNodeLabelProp } = this.props;
+                            const labelField = get(keyMaps, 'label', treeNodeLabelProp || 'label');
+                            const disabledField = get(keyMaps, 'disabled', 'disabled');
                             const entities = Object.values(keyEntities || {}) as any[];
                             const entity =
                                 typeof raw === 'string' && Object.prototype.hasOwnProperty.call(keyEntities, raw)
@@ -1727,14 +1737,14 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                                     : resolveAgentOption(
                                         entities,
                                         raw,
-                                        item => item.data?.value,
-                                        item => extractAgentText(item.data?.label),
+                                        item => (item.data ? getValueOrKey(item.data, keyMaps) : undefined),
+                                        item => extractAgentText(get(item.data, labelField)),
                                         'TreeSelect option'
                                     );
                             if (!entity) {
                                 throw new Error(`TreeSelect option not found: ${String(raw)}`);
                             }
-                            if (disabledKeys?.has(entity.key) || entity.data?.disabled) {
+                            if (disabledKeys?.has(entity.key) || get(entity.data, disabledField)) {
                                 throw new Error(`TreeSelect option is disabled: ${String(raw)}`);
                             }
                             const evt = createSyntheticAgentEvent(this.triggerRef.current) as any;

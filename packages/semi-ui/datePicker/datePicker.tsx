@@ -938,53 +938,60 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                 pickerType: type,
             }),
             actions: {
-                setValue: {
-                    description: 'Set date value using a formatted date string or ISO date string',
-                    inputSchema: {
-                        type: 'object' as const,
-                        properties: {
-                            value: { type: 'string' as const },
-                        },
-                        required: ['value'],
-                    },
-                    execute: input => {
-                        if (this.props.disabled) {
-                            throw new Error('DatePicker is disabled.');
-                        }
-                        const raw = String(input.value ?? '').trim();
-                        if (!raw) {
-                            this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
-                            return;
-                        }
-                        let normalizedInput = raw;
-                        let parsed = this.props.multiple
-                            ? this.foundation.parseMultipleInput(normalizedInput, ',', true)
-                            : this.foundation.parseInput(normalizedInput);
-                        if ((!parsed || parsed.length === 0) && !this.props.multiple && !/range/i.test(type)) {
-                            if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(raw)) {
-                                const isoDate = new Date(raw);
-                                if (!Number.isNaN(isoDate.getTime())) {
-                                    const formatToken = this.props.format || getDefaultFormatTokenByType(type);
-                                    const formatted = (this.foundation as any).localeFormat(isoDate, formatToken);
-                                    if (typeof formatted === 'string' && formatted.length > 0) {
-                                        normalizedInput = formatted;
-                                        parsed = this.foundation.parseInput(normalizedInput);
+                ...(!this.props.needConfirm && !this.props.inputReadOnly
+                    ? {
+                        setValue: {
+                            description: 'Set date value using a formatted date string or ISO date string',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    value: { type: 'string' as const },
+                                },
+                                required: ['value'],
+                            },
+                            execute: input => {
+                                if (this.props.disabled) {
+                                    throw new Error('DatePicker is disabled.');
+                                }
+                                if (this.props.needConfirm || this.props.inputReadOnly) {
+                                    throw new Error('DatePicker requires panel confirmation or is inputReadOnly.');
+                                }
+                                const raw = String(input.value ?? '').trim();
+                                if (!raw) {
+                                    this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
+                                    return;
+                                }
+                                let normalizedInput = raw;
+                                let parsed = this.props.multiple
+                                    ? this.foundation.parseMultipleInput(normalizedInput, ',', true)
+                                    : this.foundation.parseInput(normalizedInput);
+                                if ((!parsed || parsed.length === 0) && !this.props.multiple && !/range/i.test(type)) {
+                                    if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(raw)) {
+                                        const isoDate = new Date(raw);
+                                        if (!Number.isNaN(isoDate.getTime())) {
+                                            const formatToken = this.props.format || getDefaultFormatTokenByType(type);
+                                            const formatted = (this.foundation as any).localeFormat(isoDate, formatToken);
+                                            if (typeof formatted === 'string' && formatted.length > 0) {
+                                                normalizedInput = formatted;
+                                                parsed = this.foundation.parseInput(normalizedInput);
+                                            }
+                                        }
                                     }
                                 }
-                            }
-                        }
-                        if (!parsed || parsed.length === 0) {
-                            throw new Error(`Invalid date value: "${raw}".`);
-                        }
-                        if ((this.foundation as any)._someDateDisabled(parsed, parsed)) {
-                            throw new Error(`Date "${raw}" is disabled.`);
-                        }
-                        this.foundation.handleInputChange(normalizedInput, createSyntheticAgentEvent());
-                        if (this.state.panelShow) {
-                            this.foundation.closePanel();
-                        }
-                    },
-                },
+                                if (!parsed || parsed.length === 0) {
+                                    throw new Error(`Invalid date value: "${raw}".`);
+                                }
+                                if ((this.foundation as any)._someDateDisabled(parsed, parsed)) {
+                                    throw new Error(`Date "${raw}" is disabled.`);
+                                }
+                                this.foundation.handleInputChange(normalizedInput, createSyntheticAgentEvent());
+                                if (this.state.panelShow) {
+                                    this.foundation.closePanel();
+                                }
+                            },
+                        },
+                    }
+                    : {}),
                 clear: {
                     description: 'Clear the selected date',
                     execute: () => {

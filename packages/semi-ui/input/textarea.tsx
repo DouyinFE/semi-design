@@ -11,7 +11,7 @@ import { IconClear } from '@douyinfe/semi-icons';
 import ResizeObserver, { ResizeEntry } from '../resizeObserver';
 import type { CSSProperties } from 'react';
 import { AgentComponent } from '@ui-connect/core';
-import { isAgentSecretProp } from '../_utils/agent';
+import { createSyntheticAgentEvent, isAgentSecretProp } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -709,11 +709,9 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
                     if (this.props.disabled || this.props.readonly || this.props.readOnly) {
                         throw new Error('TextArea is disabled or read-only.');
                     }
-                    const syntheticEvent = {
-                        target: { value: '' },
-                        currentTarget: { value: '' },
-                    } as React.ChangeEvent<HTMLTextAreaElement>;
-                    this.foundation.handleChange('', syntheticEvent);
+                    this.foundation.handleClear(
+                        createSyntheticAgentEvent((this.libRef.current as unknown as Element | null) || this.wrapperRef.current)
+                    );
                 },
             },
         },
