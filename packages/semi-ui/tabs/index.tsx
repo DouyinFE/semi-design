@@ -16,7 +16,7 @@ import TabsContext from './tabs-context';
 import { PlainTab, TabBarProps, TabsProps } from './interface';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
 import { AgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, resolveAgentOption } from '../_utils/agent';
 
 const panePickKeys = ['className', 'style', 'disabled', 'itemKey', 'tab', 'icon', 'closable'];
 
@@ -324,50 +324,54 @@ class Tabs extends BaseComponent<TabsProps, TabsState> {
                     </div>
                 </TabsContext.Provider>
                 <AgentComponent
-                    adapter={{
-                        type: 'tabs',
-                        getElement: () => this.wrapperRef.current,
-                        getState: () => ({
-                            activeKey: this.state.activeKey,
-                        }),
-                        getItems: () =>
-                            (this.state.panes || []).map(pane => ({
-                                key: pane.itemKey,
-                                label: extractAgentText(pane.tab) ?? String(pane.itemKey ?? ''),
-                                ...(pane.disabled ? { disabled: true } : {}),
-                            })),
-                        actions: {
-                            setActiveKey: {
-                                description: 'Switch to a tab by its key',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        key: { type: 'string' },
-                                    },
-                                    required: ['key'],
-                                },
-                                execute: input => {
-                                    const targetKey = String(input.key ?? '');
-                                    const matched = (this.state.panes || []).find(
-                                        pane =>
-                                            pane.itemKey === targetKey ||
-                                            extractAgentText(pane.tab) === targetKey
-                                    );
-                                    if (!matched) {
-                                        throw new Error(`Tab "${targetKey}" not found.`);
-                                    }
-                                    if (matched.disabled) {
-                                        throw new Error(`Tab "${targetKey}" is disabled.`);
-                                    }
-                                    this.foundation.handleTabClick(matched.itemKey, createSyntheticAgentEvent(this.wrapperRef.current));
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'tabs',
+        getElement: () => this.wrapperRef.current,
+        getState: () => ({
+            activeKey: this.state.activeKey,
+        }),
+        getItems: () =>
+            (this.state.panes || []).map(pane => ({
+                key: pane.itemKey,
+                label: extractAgentText(pane.tab) ?? String(pane.itemKey ?? ''),
+                ...(pane.disabled ? { disabled: true } : {}),
+            })),
+        actions: {
+            setActiveKey: {
+                description: 'Switch to a tab by its key',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        key: { type: 'string' as const },
+                    },
+                    required: ['key'],
+                },
+                execute: input => {
+                    const targetKey = String(input.key ?? '');
+                    const matched = resolveAgentOption(
+                        this.state.panes || [],
+                        targetKey,
+                        pane => pane.itemKey,
+                        pane => extractAgentText(pane.tab),
+                        'tab'
+                    );
+                    if (!matched) {
+                        throw new Error(`Tab "${targetKey}" not found.`);
+                    }
+                    if (matched.disabled) {
+                        throw new Error(`Tab "${targetKey}" is disabled.`);
+                    }
+                    this.foundation.handleTabClick(matched.itemKey, createSyntheticAgentEvent(this.wrapperRef.current));
+                },
+            },
+        },
+    });
 }
 
 export default Tabs;

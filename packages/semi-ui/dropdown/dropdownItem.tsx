@@ -156,42 +156,47 @@ class DropdownItemInner extends BaseComponent<DropdownItemProps & { innerRef?: R
                 </li>
                 <AgentComponent
                     enabled={hasClick || Boolean(disabled)}
-                    adapter={{
-                        type: 'menu-item',
-                        getElement: () => this.itemRef.current,
-                        getMeta: () => ({
-                            label:
-                                (this.props as Record<string, any>)['aria-label'] ||
-                                extractAgentText(this.props.children),
-                            disabled: Boolean(this.props.disabled),
-                        }),
-                        getState: () => ({
-                            ...(this.props.selected || this.props.active ? { selected: true } : {}),
-                            ...(this.props.type === 'danger' ? { danger: true } : {}),
-                        }),
-                        actions: hasClick
-                            ? {
-                                click: {
-                                    description: 'Click this dropdown menu item',
-                                    execute: () => {
-                                        if (this.props.disabled) {
-                                            throw new Error('Dropdown item is disabled.');
-                                        }
-                                        if (this.context.level === 1 && this.itemRef.current) {
-                                            // Dispatch a real DOM click so both React onClick and Tooltip clickToHide listeners run.
-                                            this.itemRef.current.click();
-                                            return;
-                                        }
-                                        this.props.onClick?.(createSyntheticAgentEvent(this.itemRef.current));
-                                    },
-                                },
-                            }
-                            : {},
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </>
         );
     }
+
+    getAgentAdapter = () => {
+        const hasClick = typeof this.props.onClick === 'function';
+        return {
+            type: 'menu-item',
+            getElement: () => this.itemRef.current,
+            getMeta: () => ({
+                label:
+                    (this.props as Record<string, any>)['aria-label'] ||
+                    extractAgentText(this.props.children),
+                disabled: Boolean(this.props.disabled),
+            }),
+            getState: () => ({
+                ...(this.props.selected || this.props.active ? { selected: true } : {}),
+                ...(this.props.type === 'danger' ? { danger: true } : {}),
+            }),
+            actions: hasClick
+                ? {
+                    click: {
+                        description: 'Click this dropdown menu item',
+                        execute: () => {
+                            if (this.props.disabled) {
+                                throw new Error('Dropdown item is disabled.');
+                            }
+                            if (this.context.level === 1 && this.itemRef.current) {
+                                // Dispatch a real DOM click so both React onClick and Tooltip clickToHide listeners run.
+                                this.itemRef.current.click();
+                                return;
+                            }
+                            this.props.onClick?.(createSyntheticAgentEvent(this.itemRef.current));
+                        },
+                    },
+                }
+                : {},
+        };
+    };
 }
 
 const DropdownItem = React.forwardRef<HTMLLIElement, DropdownItemProps>((props, ref) => {

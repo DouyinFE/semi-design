@@ -177,33 +177,35 @@ export default class Banner extends BaseComponent<BannerProps, BannerState> {
                 </div>
                 {children || children === 0 ? <div className={`${prefixCls}-extra`} x-semi-prop="children">{children}</div> : null}
                 <AgentComponent
-                    adapter={{
-                        type: 'banner',
-                        getElement: () => this.rootRef.current,
-                        getMeta: () => ({
-                            label: extractAgentText(this.props.title) || undefined,
-                        }),
-                        getState: () => ({
-                            type: this.props.type,
-                            title: extractAgentText(this.props.title),
-                            description: extractAgentText(this.props.description),
-                            closable: this.props.closeIcon !== null,
-                        }),
-                        actions:
-                            this.props.closeIcon !== null
-                                ? {
-                                    close: {
-                                        description: 'Dismiss the banner',
-                                        execute: () => {
-                                            this.remove(createSyntheticAgentEvent(this.rootRef.current) as any);
-                                        },
-                                    },
-                                }
-                                : undefined,
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         ) : null;
         return banner;
     }
+
+    getAgentAdapter = () => ({
+        type: 'banner',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: extractAgentText(this.props.title) || undefined,
+        }),
+        getState: () => ({
+            type: this.props.type,
+            title: extractAgentText(this.props.title),
+            description: extractAgentText(this.props.description),
+            closable: this.props.closeIcon !== null,
+        }),
+        actions:
+            this.props.closeIcon !== null
+                ? {
+                    close: {
+                        description: 'Dismiss the banner',
+                        execute: () => {
+                            this.remove(createSyntheticAgentEvent(this.rootRef.current) as any);
+                        },
+                    },
+                }
+                : undefined,
+    });
 }

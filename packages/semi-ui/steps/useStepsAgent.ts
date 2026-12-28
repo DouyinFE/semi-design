@@ -32,7 +32,7 @@ export function useStepsAgent(props: {
         });
     };
 
-    useAgentComponent({
+    useAgentComponent(() => ({
         type: 'steps',
         getElement: () => rootRef.current,
         getMeta: () => ({
@@ -69,7 +69,7 @@ export function useStepsAgent(props: {
                     },
                 }
                 : undefined,
-    });
+    }));
 
     return rootRef;
 }

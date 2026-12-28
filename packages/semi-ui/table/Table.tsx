@@ -1766,10 +1766,6 @@ class Table<RecordType extends Record<string, any>> extends BaseComponent<Normal
         };
 
         const dataAttr = this.getDataAttr(rest);
-        const tableLabel =
-            typeof (this.props as any).title === 'string'
-                ? (this.props as any).title
-                : (this.props as any)['aria-label'];
 
         return (
             <div
@@ -1798,25 +1794,28 @@ class Table<RecordType extends Record<string, any>> extends BaseComponent<Normal
                         </div>
                     </Spin>
                 </TableContextProvider>
-                <AgentComponent
-                    adapter={{
-                        type: 'table',
-                        getElement: () => this.rootWrapRef.current,
-                        getMeta: () => ({
-                            label: tableLabel,
-                            pending: Boolean(this.props.loading),
-                        }),
-                        getState: () => {
-                            const rows = Array.isArray(this.state.dataSource) ? this.state.dataSource : [];
-                            return {
-                                rowCount: rows.length,
-                            };
-                        },
-                    }}
-                />
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'table',
+        getElement: () => this.rootWrapRef.current,
+        getMeta: () => ({
+            label:
+                typeof (this.props as any).title === 'string'
+                    ? (this.props as any).title
+                    : (this.props as any)['aria-label'],
+            pending: Boolean(this.props.loading),
+        }),
+        getState: () => {
+            const rows = Array.isArray(this.state.dataSource) ? this.state.dataSource : [];
+            return {
+                rowCount: rows.length,
+            };
+        },
+    });
 }
 
 export default Table;

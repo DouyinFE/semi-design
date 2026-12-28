@@ -160,27 +160,40 @@ export default class SideSheetContent extends React.PureComponent<SideSheetConte
                 </div>
                 <AgentComponent
                     enabled={Boolean((props as any).visible)}
-                    adapter={{
-                        type: 'drawer',
-                        getElement: () => ({
-                            overlay: this.dialogRef.current,
-                        }),
-                        getMeta: () => ({
-                            label: props['aria-label'] || extractAgentText(props.title),
-                            modal: props.mask !== false,
-                        }),
-                        actions: {
-                            close: {
-                                description: 'Close this side sheet drawer',
-                                execute: () => this.props.onClose?.(createSyntheticAgentEvent(this.dialogRef.current)),
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
         return dialogElement;
     }
+
+    getAgentAdapter = () => {
+        const canClose = () =>
+            Boolean(this.props.closable || (this.props.mask !== false && this.props.maskClosable));
+        return {
+            type: 'drawer',
+            getElement: () => ({
+                overlay: this.dialogRef.current,
+            }),
+            getMeta: () => ({
+                label: this.props['aria-label'] || extractAgentText(this.props.title),
+                modal: this.props.mask !== false,
+            }),
+            actions: canClose()
+                ? {
+                    close: {
+                        description: 'Close this side sheet drawer',
+                        execute: () => {
+                            if (!canClose()) {
+                                throw new Error('SideSheet is not closable.');
+                            }
+                            this.close(createSyntheticAgentEvent(this.dialogRef.current));
+                        },
+                    },
+                }
+                : {},
+        };
+    };
 
     render() {
         const {

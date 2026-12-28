@@ -143,29 +143,31 @@ export default class Button extends PureComponent<ButtonProps> {
                     {children}
                 </span>
                 <AgentComponent
-                    adapter={{
-                        type: 'button',
-                        getElement: () => this.buttonRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'] || extractAgentText(this.props.children),
-                            disabled: Boolean(this.props.disabled),
-                            pending: Boolean(this.props.loading),
-                        }),
-                        actions: {
-                            click: {
-                                description: 'Click this button',
-                                execute: () => {
-                                    if (this.props.disabled || this.props.loading) {
-                                        throw new Error('Button is disabled or loading.');
-                                    }
-                                    // Dispatch a real click on the button so both onClick and native form submission/popover triggers work.
-                                    this.buttonRef.current?.click();
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </button>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'button',
+        getElement: () => this.buttonRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'] || extractAgentText(this.props.children),
+            disabled: Boolean(this.props.disabled),
+            pending: Boolean(this.props.loading),
+        }),
+        actions: {
+            click: {
+                description: 'Click this button',
+                execute: () => {
+                    if (this.props.disabled || this.props.loading) {
+                        throw new Error('Button is disabled or loading.');
+                    }
+                    // Dispatch a real click on the button so both onClick and native form submission/popover triggers work.
+                    this.buttonRef.current?.click();
+                },
+            },
+        },
+    });
 }

@@ -162,39 +162,7 @@ class Dropdown extends BaseComponent<DropdownProps, DropdownState> {
                     <div className={`${prefixCls}-content`} x-semi-prop="render">{content}</div>
                     <AgentComponent
                         enabled={Boolean(this.state.popVisible)}
-                        adapter={{
-                            type: 'dropdown',
-                            getElement: () => ({
-                                root: this.tooltipRef.current?.adapter?.getTriggerDOM?.() ?? null,
-                                overlay: this.popRef.current ?? this.tooltipRef.current?.containerEl?.current ?? null,
-                            }),
-                            getMeta: () => {
-                                const triggerChild = this.props.children;
-                                const triggerLabel = React.isValidElement(triggerChild)
-                                    ? (triggerChild.props as Record<string, any>)['aria-label'] ||
-                                      extractAgentText((triggerChild.props as any).children)
-                                    : extractAgentText(triggerChild);
-                                return {
-                                    label: triggerLabel,
-                                    disabled: React.isValidElement(triggerChild)
-                                        ? Boolean((triggerChild.props as Record<string, any>).disabled)
-                                        : false,
-                                };
-                            },
-                            getState: () => ({
-                                open: Boolean(this.state.popVisible),
-                            }),
-                            actions: {
-                                close: {
-                                    description: 'Close the dropdown menu',
-                                    execute: () => {
-                                        if (this.state.popVisible) {
-                                            this.tooltipRef.current?.foundation?.hide?.();
-                                        }
-                                    },
-                                },
-                            },
-                        }}
+                        getAdapter={this.getAgentAdapter}
                     />
                 </div>
             </DropdownContext.Provider>
@@ -294,5 +262,39 @@ class Dropdown extends BaseComponent<DropdownProps, DropdownState> {
             </Tooltip>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'dropdown',
+        getElement: () => ({
+            root: this.tooltipRef.current?.adapter?.getTriggerDOM?.() ?? null,
+            overlay: this.popRef.current ?? this.tooltipRef.current?.containerEl?.current ?? null,
+        }),
+        getMeta: () => {
+            const triggerChild = this.props.children;
+            const triggerLabel = React.isValidElement(triggerChild)
+                ? (triggerChild.props as Record<string, any>)['aria-label'] ||
+                  extractAgentText((triggerChild.props as any).children)
+                : extractAgentText(triggerChild);
+            return {
+                label: triggerLabel,
+                disabled: React.isValidElement(triggerChild)
+                    ? Boolean((triggerChild.props as Record<string, any>).disabled)
+                    : false,
+            };
+        },
+        getState: () => ({
+            open: Boolean(this.state.popVisible),
+        }),
+        actions: {
+            close: {
+                description: 'Close the dropdown menu',
+                execute: () => {
+                    if (this.state.popVisible) {
+                        this.tooltipRef.current?.foundation?.hide?.();
+                    }
+                },
+            },
+        },
+    });
 }
 export default Dropdown;

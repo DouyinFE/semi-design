@@ -383,39 +383,41 @@ class Anchor extends BaseComponent<AnchorProps, AnchorState> {
                         {this.renderChildren()}
                     </div>
                     <AgentComponent
-                        adapter={{
-                            type: 'anchor',
-                            getElement: () => this.rootRef.current,
-                            getMeta: () => ({
-                                label: this.props['aria-label'] || 'Side navigation',
-                            }),
-                            getState: () => ({
-                                activeLink: this.state.activeLink || null,
-                                count: this.state.links.length,
-                            }),
-                            getItems: () =>
-                                this.state.links.map(href => ({
-                                    href,
-                                    active: href === this.state.activeLink,
-                                })),
-                            actions: {
-                                scrollTo: {
-                                    description: 'Scroll to an anchor target by href',
-                                    execute: (params?: Record<string, any>) => {
-                                        const href = String(params?.href ?? params?.link ?? '').trim();
-                                        if (!href) {
-                                            throw new Error('Anchor scrollTo requires href');
-                                        }
-                                        this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any, href);
-                                    },
-                                },
-                            },
-                        }}
+                        getAdapter={this.getAgentAdapter}
                     />
                 </div>
             </AnchorContext.Provider>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'anchor',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'] || 'Side navigation',
+        }),
+        getState: () => ({
+            activeLink: this.state.activeLink || null,
+            count: this.state.links.length,
+        }),
+        getItems: () =>
+            this.state.links.map(href => ({
+                href,
+                active: href === this.state.activeLink,
+            })),
+        actions: {
+            scrollTo: {
+                description: 'Scroll to an anchor target by href',
+                execute: (params?: Record<string, any>) => {
+                    const href = String(params?.href ?? params?.link ?? '').trim();
+                    if (!href) {
+                        throw new Error('Anchor scrollTo requires href');
+                    }
+                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any, href);
+                },
+            },
+        },
+    });
 }
 
 export default Anchor;

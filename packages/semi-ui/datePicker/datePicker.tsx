@@ -15,6 +15,7 @@ import DatePickerFoundation, {
 } from '@douyinfe/semi-foundation/datePicker/foundation';
 import MonthGridFoundation from '@douyinfe/semi-foundation/datePicker/monthsGridFoundation';
 import { cssClasses, strings, numbers } from '@douyinfe/semi-foundation/datePicker/constants';
+import { getDefaultFormatTokenByType } from '@douyinfe/semi-foundation/datePicker/_utils/getDefaultFormatToken';
 import { strings as popoverStrings, numbers as popoverNumbers } from '@douyinfe/semi-foundation/popover/constants';
 import BaseComponent from '../_base/baseComponent';
 import Popover, { PopoverProps } from '../popover/index';
@@ -900,6 +901,122 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
         );
     };
 
+    getAgentAdapter = () => {
+        const type = this.props.type || 'date';
+        const formatCurrentValue = () => {
+            const dates = Array.isArray(this.state.value) ? this.state.value : [];
+            const formatted = dates
+                .filter(d => isDate(d) && !Number.isNaN(d.getTime()))
+                .map(d => d.toISOString());
+            if (/range/i.test(type) || this.props.multiple) {
+                return formatted;
+            }
+            return formatted[0] ?? null;
+        };
+
+        return {
+            type: 'date-picker',
+            getElement: () => ({
+                root: this.triggerElRef.current,
+                overlay: this.panelRef.current,
+            }),
+            getMeta: () => {
+                const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
+                const fallbackPlaceholder = !this.props['aria-labelledby']
+                    ? (Array.isArray(this.props.placeholder)
+                        ? this.props.placeholder.filter(Boolean).join(' ~ ')
+                        : (this.props.placeholder ? String(this.props.placeholder) : undefined))
+                    : undefined;
+                return {
+                    ...(ownLabel || fallbackPlaceholder ? { label: ownLabel || fallbackPlaceholder } : {}),
+                    disabled: Boolean(this.props.disabled),
+                };
+            },
+            getState: () => ({
+                value: formatCurrentValue(),
+                open: Boolean(this.state.panelShow),
+                pickerType: type,
+            }),
+            actions: {
+                setValue: {
+                    description: 'Set date value using a formatted date string or ISO date string',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            value: { type: 'string' as const },
+                        },
+                        required: ['value'],
+                    },
+                    execute: input => {
+                        if (this.props.disabled) {
+                            throw new Error('DatePicker is disabled.');
+                        }
+                        const raw = String(input.value ?? '').trim();
+                        if (!raw) {
+                            this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
+                            return;
+                        }
+                        let normalizedInput = raw;
+                        let parsed = this.props.multiple
+                            ? this.foundation.parseMultipleInput(normalizedInput, ',', true)
+                            : this.foundation.parseInput(normalizedInput);
+                        if ((!parsed || parsed.length === 0) && !this.props.multiple && !/range/i.test(type)) {
+                            if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(raw)) {
+                                const isoDate = new Date(raw);
+                                if (!Number.isNaN(isoDate.getTime())) {
+                                    const formatToken = this.props.format || getDefaultFormatTokenByType(type);
+                                    const formatted = (this.foundation as any).localeFormat(isoDate, formatToken);
+                                    if (typeof formatted === 'string' && formatted.length > 0) {
+                                        normalizedInput = formatted;
+                                        parsed = this.foundation.parseInput(normalizedInput);
+                                    }
+                                }
+                            }
+                        }
+                        if (!parsed || parsed.length === 0) {
+                            throw new Error(`Invalid date value: "${raw}".`);
+                        }
+                        if ((this.foundation as any)._someDateDisabled(parsed, parsed)) {
+                            throw new Error(`Date "${raw}" is disabled.`);
+                        }
+                        this.foundation.handleInputChange(normalizedInput, createSyntheticAgentEvent());
+                        if (this.state.panelShow) {
+                            this.foundation.closePanel();
+                        }
+                    },
+                },
+                clear: {
+                    description: 'Clear the selected date',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('DatePicker is disabled.');
+                        }
+                        this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
+                    },
+                },
+                open: {
+                    description: 'Open the date picker panel',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('DatePicker is disabled.');
+                        }
+                        if (!this.state.panelShow) {
+                            this.foundation.open();
+                        }
+                    },
+                },
+                close: {
+                    description: 'Close the date picker panel',
+                    execute: () => {
+                        if (this.state.panelShow) {
+                            this.foundation.closePanel();
+                        }
+                    },
+                },
+            },
+        };
+    };
+
     render() {
         const { style, className, prefixCls, type, ...rest } = this.props;
         const outerProps = {
@@ -920,97 +1037,11 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
         }
         const inner = this.renderInner(pick(this.props, innerPropKeys));
         const wrappedInner = this.wrapPopover(inner);
-        const formatCurrentValue = () => {
-            const dates = Array.isArray(this.state.value) ? this.state.value : [];
-            const formatted = dates
-                .filter(d => isDate(d) && !Number.isNaN(d.getTime()))
-                .map(d => d.toISOString());
-            if (/range/i.test(type) || this.props.multiple) {
-                return formatted;
-            }
-            return formatted[0] ?? null;
-        };
 
         return (
             <div {...outerProps}>
                 {wrappedInner}
-                <AgentComponent
-                    adapter={{
-                        type: 'date-picker',
-                        getElement: () => ({
-                            root: this.triggerElRef.current,
-                            overlay: this.panelRef.current,
-                        }),
-                        getMeta: () => {
-                            const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
-                            const fallbackPlaceholder = !this.props['aria-labelledby']
-                                ? (Array.isArray(this.props.placeholder)
-                                    ? this.props.placeholder.filter(Boolean).join(' ~ ')
-                                    : (this.props.placeholder ? String(this.props.placeholder) : undefined))
-                                : undefined;
-                            return {
-                                ...(ownLabel || fallbackPlaceholder ? { label: ownLabel || fallbackPlaceholder } : {}),
-                                disabled: Boolean(this.props.disabled),
-                            };
-                        },
-                        getState: () => ({
-                            value: formatCurrentValue(),
-                            open: Boolean(this.state.panelShow),
-                            pickerType: type,
-                        }),
-                        actions: {
-                            setValue: {
-                                description: 'Set date value using a formatted date string or ISO date string',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        value: { type: 'string' },
-                                    },
-                                    required: ['value'],
-                                },
-                                execute: input => {
-                                    if (this.props.disabled) {
-                                        throw new Error('DatePicker is disabled.');
-                                    }
-                                    const raw = String(input.value ?? '').trim();
-                                    if (!raw) {
-                                        this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
-                                        return;
-                                    }
-                                    this.foundation.handleInputComplete(raw);
-                                },
-                            },
-                            clear: {
-                                description: 'Clear the selected date',
-                                execute: () => {
-                                    if (this.props.disabled) {
-                                        throw new Error('DatePicker is disabled.');
-                                    }
-                                    this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
-                                },
-                            },
-                            open: {
-                                description: 'Open the date picker panel',
-                                execute: () => {
-                                    if (this.props.disabled) {
-                                        throw new Error('DatePicker is disabled.');
-                                    }
-                                    if (!this.state.panelShow) {
-                                        this.foundation.open();
-                                    }
-                                },
-                            },
-                            close: {
-                                description: 'Close the date picker panel',
-                                execute: () => {
-                                    if (this.state.panelShow) {
-                                        this.foundation.closePanel();
-                                    }
-                                },
-                            },
-                        },
-                    }}
-                />
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
     }

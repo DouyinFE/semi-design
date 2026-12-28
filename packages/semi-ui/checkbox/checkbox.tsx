@@ -333,54 +333,57 @@ class Checkbox extends BaseComponent<CheckboxProps, CheckboxState> {
                     onInputBlur={this.handleBlur}
                 />
                 {renderContent()}
-                <AgentComponent
-                    enabled={!inGroup}
-                    adapter={{
-                        type: 'checkbox',
-                        getElement: () => this.wrapperRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'] || extractAgentText(this.props.children),
-                            disabled: Boolean(props.disabled),
-                        }),
-                        getState: () => ({
-                            checked: Boolean(props.checked),
-                            ...(this.props.indeterminate ? { indeterminate: true } : {}),
-                        }),
-                        actions: {
-                            toggle: {
-                                description: 'Toggle this checkbox',
-                                execute: () => {
-                                    if (props.disabled) {
-                                        throw new Error('Checkbox is disabled.');
-                                    }
-                                    this.wrapperRef.current?.click();
-                                },
-                            },
-                            setChecked: {
-                                description: 'Set checkbox checked state',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        checked: { type: 'boolean' },
-                                    },
-                                    required: ['checked'],
-                                },
-                                execute: input => {
-                                    if (props.disabled) {
-                                        throw new Error('Checkbox is disabled.');
-                                    }
-                                    const next = Boolean(input.checked);
-                                    if (next !== Boolean(props.checked)) {
-                                        this.wrapperRef.current?.click();
-                                    }
-                                },
-                            },
-                        },
-                    }}
-                />
+                <AgentComponent enabled={!inGroup} getAdapter={this.getAgentAdapter} />
             </span>
         );
     }
+
+    getAgentAdapter = () => {
+        const isDisabled = () => Boolean(this.props.disabled || this.context?.checkboxGroup?.disabled);
+        const isChecked = () => Boolean(this.state.checked);
+        return {
+            type: 'checkbox',
+            getElement: () => this.wrapperRef.current,
+            getMeta: () => ({
+                label: this.props['aria-label'] || extractAgentText(this.props.children),
+                disabled: isDisabled(),
+            }),
+            getState: () => ({
+                checked: isChecked(),
+                ...(this.props.indeterminate ? { indeterminate: true } : {}),
+            }),
+            actions: {
+                toggle: {
+                    description: 'Toggle this checkbox',
+                    execute: () => {
+                        if (isDisabled()) {
+                            throw new Error('Checkbox is disabled.');
+                        }
+                        this.wrapperRef.current?.click();
+                    },
+                },
+                setChecked: {
+                    description: 'Set checkbox checked state',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            checked: { type: 'boolean' as const },
+                        },
+                        required: ['checked'],
+                    },
+                    execute: (input: Record<string, unknown>) => {
+                        if (isDisabled()) {
+                            throw new Error('Checkbox is disabled.');
+                        }
+                        const next = Boolean(input.checked);
+                        if (next !== isChecked()) {
+                            this.wrapperRef.current?.click();
+                        }
+                    },
+                },
+            },
+        };
+    };
 }
 Checkbox.elementType = 'Checkbox';
 

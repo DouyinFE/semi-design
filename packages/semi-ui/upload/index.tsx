@@ -1236,60 +1236,62 @@ class Upload extends BaseComponent<UploadProps, UploadState> {
                 {this.renderFileList()}
                 {this.renderCropperModal()}
                 <AgentComponent
-                    adapter={{
-                        type: 'upload',
-                        getElement: () => this.rootRef.current,
-                        getMeta: () => {
-                            const fallbackPrompt = !(this.props as any)['aria-labelledby'] && !(this.props as any)['aria-label']
-                                ? extractAgentText(this.props.prompt)
-                                : undefined;
-                            return {
-                                ...(fallbackPrompt ? { label: fallbackPrompt } : {}),
-                                disabled: Boolean(this.props.disabled),
-                            };
-                        },
-                        getState: () => ({
-                            count: this.state.fileList.length,
-                            uploading: this.state.fileList.some(f => f.status === 'uploading'),
-                            accept: this.props.accept || undefined,
-                            multiple: Boolean(this.props.multiple),
-                        }),
-                        getItems: () =>
-                            this.state.fileList.map(file => ({
-                                uid: file.uid,
-                                name: file.name,
-                                status: file.status,
-                                size: file.size,
-                            })),
-                        actions: {
-                            removeFile: {
-                                description: 'Remove an uploaded file by uid or name',
-                                execute: (params?: Record<string, any>) => {
-                                    if (this.props.disabled) {
-                                        throw new Error('Upload is disabled');
-                                    }
-                                    const target = params?.uid ?? params?.name;
-                                    const file = this.state.fileList.find(f => f.uid === target || f.name === target);
-                                    if (!file) {
-                                        throw new Error(`Uploaded file not found: ${String(target)}`);
-                                    }
-                                    this.foundation.handleRemove(file);
-                                },
-                            },
-                            clear: {
-                                description: 'Clear all uploaded files',
-                                execute: () => {
-                                    if (this.props.disabled) {
-                                        throw new Error('Upload is disabled');
-                                    }
-                                    this.foundation.handleClear();
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'upload',
+        getElement: () => this.rootRef.current,
+        getMeta: () => {
+            const fallbackPrompt = !(this.props as any)['aria-labelledby'] && !(this.props as any)['aria-label']
+                ? extractAgentText(this.props.prompt)
+                : undefined;
+            return {
+                ...(fallbackPrompt ? { label: fallbackPrompt } : {}),
+                disabled: Boolean(this.props.disabled),
+            };
+        },
+        getState: () => ({
+            count: this.state.fileList.length,
+            uploading: this.state.fileList.some(f => f.status === 'uploading'),
+            accept: this.props.accept || undefined,
+            multiple: Boolean(this.props.multiple),
+        }),
+        getItems: () =>
+            this.state.fileList.map(file => ({
+                uid: file.uid,
+                name: file.name,
+                status: file.status,
+                size: file.size,
+            })),
+        actions: {
+            removeFile: {
+                description: 'Remove an uploaded file by uid or name',
+                execute: (params?: Record<string, any>) => {
+                    if (this.props.disabled) {
+                        throw new Error('Upload is disabled');
+                    }
+                    const target = params?.uid ?? params?.name;
+                    const file = this.state.fileList.find(f => f.uid === target || f.name === target);
+                    if (!file) {
+                        throw new Error(`Uploaded file not found: ${String(target)}`);
+                    }
+                    this.foundation.handleRemove(file);
+                },
+            },
+            clear: {
+                description: 'Clear all uploaded files',
+                execute: () => {
+                    if (this.props.disabled) {
+                        throw new Error('Upload is disabled');
+                    }
+                    this.foundation.handleClear();
+                },
+            },
+        },
+    });
 }
 export default Upload;

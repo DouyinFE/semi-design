@@ -13,7 +13,7 @@ import BaseComponent from '../_base/baseComponent';
 import Context, { RadioGroupButtonSize, RadioMode } from './context';
 import Radio, { RadioType } from './radio';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText } from '../_utils/agent';
+import { extractAgentText, resolveAgentOption } from '../_utils/agent';
 
 export interface OptionItem {
     label?: React.ReactNode;
@@ -226,33 +226,6 @@ class RadioGroup extends BaseComponent<RadioGroupProps, RadioGroupState> {
                 null));
         }
 
-        const collectAgentItems = (): Record<string, unknown>[] => {
-            if (Array.isArray(options)) {
-                return options.map(opt => {
-                    if (typeof opt === 'string') {
-                        return { value: opt, label: opt };
-                    }
-                    return {
-                        value: opt.value,
-                        label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
-                        ...(opt.disabled ? { disabled: true } : {}),
-                    };
-                });
-            }
-            const items: Record<string, unknown>[] = [];
-            React.Children.forEach(children, child => {
-                if (React.isValidElement(child) && 'value' in (child.props as Record<string, unknown>)) {
-                    const p = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean };
-                    items.push({
-                        value: p.value,
-                        label: extractAgentText(p.children) ?? String(p.value ?? ''),
-                        ...(p.disabled ? { disabled: true } : {}),
-                    });
-                }
-            });
-            return items;
-        };
-
         return (
             <div
                 ref={this.wrapperRef}
@@ -289,61 +262,95 @@ class RadioGroup extends BaseComponent<RadioGroupProps, RadioGroupState> {
                 >
                     {inner}
                 </Context.Provider>
-                <AgentComponent
-                    adapter={{
-                        type: 'radio-group',
-                        getElement: () => this.wrapperRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'],
-                            disabled: Boolean(this.props.disabled),
-                        }),
-                        getState: () => ({
-                            value: this.state.value,
-                        }),
-                        getItems: collectAgentItems,
-                        actions: {
-                            setValue: {
-                                description: 'Select a radio option by value',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        value: {
-                                            type: ['string', 'number', 'boolean'],
-                                            description: 'Option value (string, number, or boolean)',
-                                        },
-                                    },
-                                    required: ['value'],
-                                },
-                                execute: input => {
-                                    if (this.props.disabled) {
-                                        throw new Error('RadioGroup is disabled.');
-                                    }
-                                    const items = collectAgentItems();
-                                    const matched = items.find(
-                                        item => item.value === input.value || String(item.value) === String(input.value)
-                                    );
-                                    const resolvedValue = matched ? matched.value : input.value;
-                                    if (matched?.disabled) {
-                                        throw new Error('Selected radio option is disabled.');
-                                    }
-                                    const syntheticEvent = {
-                                        target: {
-                                            value: resolvedValue,
-                                            checked: true,
-                                            name: this.getFormatName(),
-                                        },
-                                        stopPropagation: noop,
-                                        preventDefault: noop,
-                                    } as unknown as RadioChangeEvent;
-                                    this.foundation.handleChange(syntheticEvent);
-                                },
-                            },
-                        },
-                    }}
-                />
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    collectAgentItems = (): Array<{ value: unknown; label: string; disabled?: boolean }> => {
+        const { options, children } = this.props;
+        if (Array.isArray(options)) {
+            return options.map(opt => {
+                if (typeof opt === 'string') {
+                    return { value: opt, label: opt };
+                }
+                return {
+                    value: opt.value,
+                    label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
+                    ...(opt.disabled ? { disabled: true } : {}),
+                };
+            });
+        }
+        const items: Array<{ value: unknown; label: string; disabled?: boolean }> = [];
+        React.Children.forEach(children, child => {
+            if (React.isValidElement(child) && 'value' in (child.props as Record<string, unknown>)) {
+                const p = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean };
+                items.push({
+                    value: p.value,
+                    label: extractAgentText(p.children) ?? String(p.value ?? ''),
+                    ...(p.disabled ? { disabled: true } : {}),
+                });
+            }
+        });
+        return items;
+    };
+
+    getAgentAdapter = () => ({
+        type: 'radio-group',
+        getElement: () => this.wrapperRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'],
+            disabled: Boolean(this.props.disabled),
+        }),
+        getState: () => ({
+            value: this.state.value,
+        }),
+        getItems: this.collectAgentItems,
+        actions: {
+            setValue: {
+                description: 'Select a radio option by value or label',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: {
+                            type: ['string', 'number', 'boolean'] as const,
+                            description: 'Option value (string, number, or boolean) or label',
+                        },
+                    },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.disabled) {
+                        throw new Error('RadioGroup is disabled.');
+                    }
+                    const items = this.collectAgentItems();
+                    const matched = resolveAgentOption(
+                        items,
+                        input.value,
+                        item => item.value,
+                        item => item.label,
+                        'Radio option'
+                    );
+                    if (!matched) {
+                        throw new Error(`Radio option "${String(input.value)}" not found.`);
+                    }
+                    if (matched.disabled) {
+                        throw new Error('Selected radio option is disabled.');
+                    }
+                    const syntheticEvent = {
+                        target: {
+                            value: matched.value,
+                            checked: true,
+                            name: this.getFormatName(),
+                        },
+                        stopPropagation: noop,
+                        preventDefault: noop,
+                    } as unknown as RadioChangeEvent;
+                    this.foundation.handleChange(syntheticEvent);
+                },
+            },
+        },
+    });
 }
 
 export default RadioGroup;

@@ -356,6 +356,73 @@ export default class PreviewInner extends BaseComponent<PreviewInnerProps, Previ
         this.imageWrapRef = ref;
     };
 
+    getAgentAdapter = () => {
+        const { visible, infinite, previewTitle, closable, maskClosable, closeOnEsc } = this.props;
+        const { currentIndex, imgSrc, zoom, rotation } = this.state;
+        const total = imgSrc.length;
+        const showPrev = total !== 1 && (infinite || currentIndex !== 0);
+        const showNext = total !== 1 && (infinite || currentIndex !== total - 1);
+        const canClose = closable !== false || maskClosable !== false || closeOnEsc !== false;
+
+        return {
+            type: 'image-preview',
+            getElement: () => this.imageWrapRef as unknown as HTMLElement | null,
+            getMeta: () => ({
+                label: extractAgentText(previewTitle) || 'Image preview',
+                modal: true,
+            }),
+            getState: () => ({
+                visible: Boolean(visible),
+                currentIndex,
+                total,
+                src: imgSrc[currentIndex] || null,
+                zoom: Math.round(zoom * 100),
+                rotation,
+            }),
+            actions: {
+                next: {
+                    description: 'View next image',
+                    execute: () => {
+                        const { imgSrc: currentSrc, currentIndex: idx } = this.state;
+                        const count = currentSrc.length;
+                        if (!(count !== 1 && (this.props.infinite || idx !== count - 1))) {
+                            throw new Error('No next image available');
+                        }
+                        this.handleSwitchImage('next');
+                    },
+                },
+                prev: {
+                    description: 'View previous image',
+                    execute: () => {
+                        const { imgSrc: currentSrc, currentIndex: idx } = this.state;
+                        const count = currentSrc.length;
+                        if (!(count !== 1 && (this.props.infinite || idx !== 0))) {
+                            throw new Error('No previous image available');
+                        }
+                        this.handleSwitchImage('prev');
+                    },
+                },
+                ...(canClose
+                    ? {
+                        close: {
+                            description: 'Close image preview',
+                            execute: () => {
+                                if (
+                                    this.props.closable === false &&
+                                    this.props.maskClosable === false &&
+                                    this.props.closeOnEsc === false
+                                ) {
+                                    throw new Error('Image preview cannot be closed');
+                                }
+                                this.handlePreviewClose(createSyntheticAgentEvent(this.imageWrapRef as any) as any);
+                            },
+                        },
+                    }
+                    : {}),
+            },
+        };
+    };
+
     render() {
         const {
             getPopupContainer,
@@ -499,50 +566,7 @@ export default class PreviewInner extends BaseComponent<PreviewInnerProps, Previ
                         onAdjustRatio={this.handleAdjustRatio}
                         renderPreviewMenu={renderPreviewMenu}
                     />
-                    <AgentComponent
-                        adapter={{
-                            type: 'image-preview',
-                            getElement: () => this.imageWrapRef as unknown as HTMLElement | null,
-                            getMeta: () => ({
-                                label: extractAgentText(previewTitle) || 'Image preview',
-                                modal: true,
-                            }),
-                            getState: () => ({
-                                visible: Boolean(visible),
-                                currentIndex,
-                                total,
-                                src: imgSrc[currentIndex] || null,
-                                zoom: Math.round(zoom * 100),
-                                rotation,
-                            }),
-                            actions: {
-                                next: {
-                                    description: 'View next image',
-                                    execute: () => {
-                                        if (!showNext) {
-                                            throw new Error('No next image available');
-                                        }
-                                        this.handleSwitchImage('next');
-                                    },
-                                },
-                                prev: {
-                                    description: 'View previous image',
-                                    execute: () => {
-                                        if (!showPrev) {
-                                            throw new Error('No previous image available');
-                                        }
-                                        this.handleSwitchImage('prev');
-                                    },
-                                },
-                                close: {
-                                    description: 'Close image preview',
-                                    execute: () => {
-                                        this.handlePreviewClose(createSyntheticAgentEvent(this.imageWrapRef as any) as any);
-                                    },
-                                },
-                            },
-                        }}
-                    />
+                    <AgentComponent getAdapter={this.getAgentAdapter} />
                 </div>
             </Portal>
         );

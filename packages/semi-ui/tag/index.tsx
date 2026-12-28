@@ -185,48 +185,48 @@ export default class Tag extends Component<TagProps, TagState> {
                 {suffixIcon ? <div className={`${prefixCls}-suffix-icon`}>{suffixIcon}</div> : null}
                 {closeIcon}
                 {clickable && isVisible ? (
-                    <AgentComponent
-                        adapter={{
-                            type: 'tag',
-                            getElement: () => this.rootRef.current,
-                            getMeta: () => ({
-                                label: extractAgentText(this.props.children) || this.props['aria-label'] || undefined,
-                            }),
-                            getState: () => ({
-                                text: extractAgentText(this.props.children),
-                                color: this.props.color,
-                                closable: Boolean(this.props.closable),
-                            }),
-                            actions: {
-                                ...(onClick !== Tag.defaultProps.onClick
-                                    ? {
-                                        click: {
-                                            description: 'Click the tag',
-                                            execute: () => {
-                                                this.props.onClick?.(createSyntheticAgentEvent(this.rootRef.current) as any);
-                                            },
-                                        },
-                                    }
-                                    : {}),
-                                ...(closable
-                                    ? {
-                                        close: {
-                                            description: 'Close and remove the tag',
-                                            execute: () => {
-                                                this.close(
-                                                    createSyntheticAgentEvent(this.rootRef.current) as any,
-                                                    this.props.children,
-                                                    this.props.tagKey
-                                                );
-                                            },
-                                        },
-                                    }
-                                    : {}),
-                            },
-                        }}
-                    />
+                    <AgentComponent getAdapter={this.getAgentAdapter} />
                 ) : null}
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'tag',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: extractAgentText(this.props.children) || this.props['aria-label'] || undefined,
+        }),
+        getState: () => ({
+            text: extractAgentText(this.props.children),
+            color: this.props.color,
+            closable: Boolean(this.props.closable),
+        }),
+        actions: {
+            ...(this.props.onClick !== Tag.defaultProps.onClick
+                ? {
+                    click: {
+                        description: 'Click the tag',
+                        execute: () => {
+                            this.props.onClick?.(createSyntheticAgentEvent(this.rootRef.current) as any);
+                        },
+                    },
+                }
+                : {}),
+            ...(this.props.closable
+                ? {
+                    close: {
+                        description: 'Close and remove the tag',
+                        execute: () => {
+                            this.close(
+                                createSyntheticAgentEvent(this.rootRef.current) as any,
+                                this.props.children,
+                                this.props.tagKey
+                            );
+                        },
+                    },
+                }
+                : {}),
+        },
+    });
 }

@@ -137,28 +137,30 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
                     </tbody>
                 </table>
                 <AgentComponent
-                    adapter={{
-                        type: 'descriptions',
-                        getElement: () => this.rootRef.current,
-                        getState: () => {
-                            const cols = (this.adapter.getColumns() || []).filter((item: any) => item && !item.hidden);
-                            return { count: cols.length };
-                        },
-                        getItems: () =>
-                            (this.adapter.getColumns() || [])
-                                .filter((item: any) => item && !item.hidden)
-                                .map((item: any) => {
-                                    const rawVal = typeof item.value === 'function' ? item.value() : item.value;
-                                    return {
-                                        key: extractAgentText(item.key ?? item.itemKey),
-                                        value: extractAgentText(rawVal),
-                                    };
-                                }),
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'descriptions',
+        getElement: () => this.rootRef.current,
+        getState: () => {
+            const cols = (this.adapter.getColumns() || []).filter((item: any) => item && !item.hidden);
+            return { count: cols.length };
+        },
+        getItems: () =>
+            (this.adapter.getColumns() || [])
+                .filter((item: any) => item && !item.hidden)
+                .map((item: any) => {
+                    const rawVal = typeof item.value === 'function' ? item.value() : item.value;
+                    return {
+                        key: extractAgentText(item.key ?? item.itemKey),
+                        value: extractAgentText(rawVal),
+                    };
+                }),
+    });
 }
 
 export default Descriptions;

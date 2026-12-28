@@ -3,6 +3,10 @@ import { act, cleanup, render } from '@testing-library/react';
 import { createTools } from '@ui-connect/core/bridge';
 import {
     Button,
+    Cascader,
+    Checkbox,
+    CheckboxGroup,
+    DatePicker,
     Dropdown,
     Form,
     Input,
@@ -10,10 +14,21 @@ import {
     List,
     Modal,
     Popconfirm,
+    Radio,
+    RadioGroup,
+    Rating,
     Select,
+    SideSheet,
+    Slider,
     Switch,
     Table,
+    Tabs,
+    TagInput,
+    TextArea,
+    TimePicker,
     Tooltip,
+    Transfer,
+    Tree,
 } from '../../index';
 
 interface SnapshotNode {
@@ -803,6 +818,461 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             const okRes = await bridge.act(select.ref, 'setValue', { value: ['a'] });
             expect(okRes.ok).toBe(true);
             expect(changes).toEqual([['a']]);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('supports mounting Semi components before createTools() without requiring re-render (0.2.0 hot-attach)', async () => {
+        let clicked = 0;
+        render(
+            <div>
+                <Input aria-label="Pre-mounted Input" defaultValue="hello" />
+                <Button onClick={() => { clicked += 1; }}>Pre-mounted Action</Button>
+            </div>
+        );
+
+        const bridge = createBridgeHelpers();
+        try {
+            const snap = await bridge.snapshot();
+            const all = flattenNodes(snap.components);
+            const input = all.find(node => node.type === 'input' && node.label === 'Pre-mounted Input');
+            const button = all.find(node => node.type === 'button' && node.label === 'Pre-mounted Action');
+
+            expect(input?.state?.value).toBe('hello');
+            expect(button).toBeDefined();
+            if (!input || !button) {
+                throw new Error('Expected pre-mounted components to be discoverable on hot-attach');
+            }
+
+            const setRes = await bridge.act(input.ref, 'setValue', { value: 'updated' });
+            expect(setRes.ok).toBe(true);
+            const clickRes = await bridge.act(button.ref, 'click');
+            expect(clickRes.ok).toBe(true);
+            expect(clicked).toBe(1);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('excludes <Input type="hidden" /> from snapshot and query while keeping visible sibling inputs', async () => {
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <div>
+                    <Input aria-label="CSRF Token" type="hidden" defaultValue="csrf_secret_123" />
+                    <Input aria-label="Visible Name" defaultValue="Alice" />
+                </div>
+            );
+
+            const snap = await bridge.snapshot();
+            expect(JSON.stringify(snap)).not.toContain('csrf_secret_123');
+            expect(JSON.stringify(snap)).not.toContain('CSRF Token');
+            const all = flattenNodes(snap.components);
+            expect(all.filter(node => node.type === 'input')).toHaveLength(1);
+            expect(all.find(node => node.type === 'input')?.label).toBe('Visible Name');
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('runs native HTML constraint validation and passes synthetic submit event to Form callbacks', async () => {
+        const submitEvents: unknown[] = [];
+        const failEvents: unknown[] = [];
+
+        const bridge = createBridgeHelpers();
+        try {
+            const { rerender } = render(
+                <Form
+                    aria-label="Native Constraint Form"
+                    onSubmit={(_values, e) => { submitEvents.push(e); }}
+                    onSubmitFail={(_errors, _values, e) => { failEvents.push(e); }}
+                >
+                    <input aria-label="Native Required" required defaultValue="" />
+                    <Form.Input field="title" label="Title" initValue="Hello" />
+                </Form>
+            );
+
+            const snap1 = await bridge.snapshot();
+            const form1 = flattenNodes(snap1.components).find(node => node.type === 'form');
+            if (!form1) {
+                throw new Error('Expected Form to be registered');
+            }
+
+            // Native HTML constraint validation must block submit when required input is empty.
+            await expect(bridge.act(form1.ref, 'submit')).rejects.toThrow(/validation failed/i);
+            expect(submitEvents).toHaveLength(0);
+
+            // Once native constraint is satisfied, Semi validation failure triggers onSubmitFail with event.
+            rerender(
+                <Form
+                    aria-label="Native Constraint Form"
+                    onSubmit={(_values, e) => { submitEvents.push(e); }}
+                    onSubmitFail={(_errors, _values, e) => { failEvents.push(e); }}
+                >
+                    <input aria-label="Native Required" required defaultValue="ok" />
+                    <Form.Input
+                        field="title"
+                        label="Title"
+                        rules={[{ required: true, message: 'Title required' }]}
+                    />
+                </Form>
+            );
+
+            const titleInput = flattenNodes((await bridge.snapshot()).components).find(
+                node => node.type === 'input' && node.label === 'Title'
+            );
+            if (!titleInput) {
+                throw new Error('Expected Title input');
+            }
+            await bridge.act(titleInput.ref, 'clear');
+
+            await expect(bridge.act(form1.ref, 'submit')).rejects.toThrow(/validation failed/i);
+            expect(failEvents).toHaveLength(1);
+            expect(failEvents[0]).toBeDefined();
+
+            await bridge.act(titleInput.ref, 'setValue', { value: 'Filled' });
+            const okRes = await bridge.act(form1.ref, 'submit');
+            expect(okRes.ok).toBe(true);
+            expect(submitEvents).toHaveLength(1);
+            expect(submitEvents[0]).toBeDefined();
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('matches Select options deterministically, rejects ambiguous labels, and preserves callback parity', async () => {
+        const selectedEvents: unknown[] = [];
+        const deselectedEvents: unknown[] = [];
+        const createdEvents: unknown[] = [];
+        const changes: unknown[] = [];
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <div>
+                    <Select
+                        aria-label="Ambiguous Select"
+                        optionList={[
+                            { value: 'a', label: 'Duplicate' },
+                            { value: 'b', label: 'Duplicate' },
+                        ]}
+                    />
+                    <Select
+                        aria-label="Callback Select"
+                        multiple
+                        allowCreate
+                        filter
+                        defaultValue={['x']}
+                        onSelect={val => { selectedEvents.push(val); }}
+                        onDeselect={val => { deselectedEvents.push(val); }}
+                        onCreate={opt => { createdEvents.push(opt); }}
+                        onChange={val => { changes.push(val); }}
+                        optionList={[
+                            { value: 'x', label: 'X-Option' },
+                            { value: 'y', label: 'Y-Option' },
+                        ]}
+                    />
+                </div>
+            );
+
+            const snap = await bridge.snapshot();
+            const all = flattenNodes(snap.components);
+            const ambiguous = all.find(node => node.type === 'select' && node.label === 'Ambiguous Select');
+            const callbackSelect = all.find(node => node.type === 'select' && node.label === 'Callback Select');
+            if (!ambiguous || !callbackSelect) {
+                throw new Error('Expected Select components to be registered');
+            }
+
+            // Ambiguous label must reject rather than silently picking the first item.
+            await expect(bridge.act(ambiguous.ref, 'setValue', { value: 'Duplicate' })).rejects.toThrow(/ambiguous/i);
+            // Exact value resolves unambiguously even when labels collide.
+            const exactRes = await bridge.act(ambiguous.ref, 'setValue', { value: 'b' });
+            expect(exactRes.ok).toBe(true);
+
+            // Multi-select diff triggers onDeselect, onSelect, onCreate, and onChange.
+            const multiRes = await bridge.act(callbackSelect.ref, 'setValue', { value: ['y', 'custom-tag'] });
+            expect(multiRes.ok).toBe(true);
+            expect(deselectedEvents).toEqual(['x']);
+            expect(selectedEvents).toEqual(['y', 'custom-tag']);
+            expect(createdEvents).toHaveLength(1);
+            expect(changes).toEqual([['y', 'custom-tag']]);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('enforces human-vs-Agent constraints across RadioGroup, CheckboxGroup, Slider, TagInput, SideSheet, Rating, and Tree', async () => {
+        const sliderValues: number[] = [];
+        const tagExceeds: unknown[] = [];
+        const tagInputExceeds: string[] = [];
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <div>
+                    <RadioGroup aria-label="Plan" defaultValue="free">
+                        <Radio value="free">Free</Radio>
+                        <Radio value="pro" disabled>Pro</Radio>
+                    </RadioGroup>
+                    <CheckboxGroup
+                        aria-label="Features"
+                        defaultValue={['a']}
+                        options={[
+                            { label: 'Alpha', value: 'a' },
+                            { label: 'Locked', value: 'b', disabled: true },
+                        ]}
+                    />
+                    <Slider
+                        aria-label="Volume"
+                        min={0}
+                        max={100}
+                        step={10}
+                        defaultValue={20}
+                        onChange={val => { sliderValues.push(Number(val)); }}
+                    />
+                    <TagInput
+                        aria-label="Tags"
+                        max={2}
+                        maxLength={5}
+                        allowDuplicates={false}
+                        defaultValue={['one']}
+                        onExceed={list => { tagExceeds.push(list); }}
+                        onInputExceed={val => { tagInputExceeds.push(val); }}
+                    />
+                    <SideSheet
+                        visible
+                        title="Locked Drawer"
+                        closable={false}
+                        maskClosable={false}
+                        motion={false}
+                    >
+                        <div>Drawer body</div>
+                    </SideSheet>
+                    <Rating aria-label="Score" defaultValue={3} allowClear={false} />
+                    <Tree
+                        aria-label="Org Tree"
+                        treeData={[
+                            { key: 'n1', value: 'eng', label: 'Engineering' },
+                            { key: 'n2', value: 'sec', label: 'Security', disabled: true },
+                        ]}
+                    />
+                </div>
+            );
+
+            const snap = await bridge.snapshot();
+            const all = flattenNodes(snap.components);
+
+            const sideSheet = all.find(node => node.type === 'drawer' && node.label === 'Locked Drawer');
+            expect(sideSheet).toBeDefined();
+            expect(sideSheet?.actions).not.toContain('close');
+            if (!sideSheet) {
+                throw new Error('Expected SideSheet');
+            }
+            await expect(bridge.act(sideSheet.ref, 'close')).rejects.toThrow();
+
+            // Close SideSheet (unmount modal overlay) before interacting with background controls.
+            cleanup();
+
+            render(
+                <div>
+                    <RadioGroup aria-label="Plan" defaultValue="free">
+                        <Radio value="free">Free</Radio>
+                        <Radio value="pro" disabled>Pro</Radio>
+                    </RadioGroup>
+                    <CheckboxGroup
+                        aria-label="Features"
+                        defaultValue={['a']}
+                        options={[
+                            { label: 'Alpha', value: 'a' },
+                            { label: 'Locked', value: 'b', disabled: true },
+                        ]}
+                    />
+                    <Slider
+                        aria-label="Volume"
+                        min={0}
+                        max={100}
+                        step={10}
+                        defaultValue={20}
+                        onChange={val => { sliderValues.push(Number(val)); }}
+                    />
+                    <TagInput
+                        aria-label="Tags"
+                        max={2}
+                        maxLength={5}
+                        allowDuplicates={false}
+                        defaultValue={['one']}
+                        onExceed={list => { tagExceeds.push(list); }}
+                        onInputExceed={val => { tagInputExceeds.push(val); }}
+                    />
+                    <Rating aria-label="Score" defaultValue={3} allowClear={false} />
+                    <Tree
+                        aria-label="Org Tree"
+                        treeData={[
+                            { key: 'n1', value: 'eng', label: 'Engineering' },
+                            { key: 'n2', value: 'sec', label: 'Security', disabled: true },
+                        ]}
+                    />
+                </div>
+            );
+
+            const snap2 = await bridge.snapshot();
+            const all2 = flattenNodes(snap2.components);
+            const radio = all2.find(node => node.type === 'radio-group' && node.label === 'Plan');
+            const checkbox = all2.find(node => node.type === 'checkbox-group' && node.label === 'Features');
+            const slider = all2.find(node => node.type === 'slider' && node.label === 'Volume');
+            const tagInput = all2.find(node => node.type === 'tag-input' && node.label === 'Tags');
+            const rating = all2.find(node => node.type === 'rating' && node.label === 'Score');
+            const tree = all2.find(node => node.type === 'tree' && node.label === 'Org Tree');
+
+            if (!radio || !checkbox || !slider || !tagInput || !rating || !tree) {
+                throw new Error('Expected all priority components to be registered');
+            }
+
+            // RadioGroup rejects disabled and nonexistent options.
+            await expect(bridge.act(radio.ref, 'setValue', { value: 'pro' })).rejects.toThrow(/disabled/i);
+            await expect(bridge.act(radio.ref, 'setValue', { value: 'missing' })).rejects.toThrow(/not found/i);
+
+            // CheckboxGroup rejects toggling disabled options.
+            await expect(bridge.act(checkbox.ref, 'setValue', { value: ['a', 'b'] })).rejects.toThrow(/disabled/i);
+
+            // Slider snaps to step=10.
+            const sliderRes = await bridge.act(slider.ref, 'setValue', { value: 37 });
+            expect(sliderRes.ok).toBe(true);
+            expect(sliderValues[sliderValues.length - 1]).toBe(40);
+
+            // TagInput enforces allowDuplicates, maxLength, and max.
+            await expect(bridge.act(tagInput.ref, 'addTag', { value: 'one' })).rejects.toThrow(/duplicate/i);
+            await expect(bridge.act(tagInput.ref, 'addTag', { value: 'toolong' })).rejects.toThrow(/maxLength/i);
+            expect(tagInputExceeds).toEqual(['toolong']);
+            await expect(bridge.act(tagInput.ref, 'setValue', { values: ['a', 'b', 'c'] })).rejects.toThrow(/more than 2/i);
+            expect(tagExceeds).toHaveLength(1);
+
+            // Rating rejects clearing to 0 when allowClear={false}.
+            await expect(bridge.act(rating.ref, 'setValue', { value: 0 })).rejects.toThrow(/allowClear/i);
+
+            // Tree rejects disabled nodes.
+            await expect(bridge.act(tree.ref, 'select', { value: 'sec' })).rejects.toThrow(/disabled/i);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('redacts direct data-agent-secret on TextArea and InputNumber, enforces Input/TextArea maxLength, and validates disabled/ambiguous/invalid actions', async () => {
+        const dateChanges: unknown[] = [];
+        const timeChanges: unknown[] = [];
+        const selectChanges: unknown[] = [];
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <div>
+                    <TextArea aria-label="Secret Key" data-agent-secret="true" defaultValue="sk_textarea_secret" />
+                    <InputNumber aria-label="Secret PIN" data-agent-secret="true" defaultValue={987654} />
+                    <Input aria-label="Short Code" maxLength={4} defaultValue="ab" />
+                    <TextArea aria-label="Short Note" maxLength={5} defaultValue="hi" />
+                    <Select
+                        aria-label="Locked Multi Select"
+                        multiple
+                        defaultValue={['locked']}
+                        onChange={val => { selectChanges.push(val); }}
+                        optionList={[
+                            { value: 'locked', label: 'Locked', disabled: true },
+                            { value: 'open', label: 'Open' },
+                        ]}
+                    />
+                    <Cascader
+                        aria-label="Region Cascader"
+                        treeData={[
+                            {
+                                value: 'us',
+                                label: 'US',
+                                children: [{ value: 'us-dt', label: 'Downtown' }],
+                            },
+                            {
+                                value: 'ca',
+                                label: 'CA',
+                                disabled: true,
+                                children: [{ value: 'ca-dt', label: 'Downtown' }],
+                            },
+                        ]}
+                    />
+                    <DatePicker
+                        aria-label="Booking Date"
+                        disabledDate={date => Boolean(date && date.getFullYear() === 2025 && date.getMonth() === 0 && date.getDate() === 1)}
+                        onChange={(_date, dateStr) => { dateChanges.push(dateStr); }}
+                    />
+                    <TimePicker
+                        aria-label="Meeting Time"
+                        disabledHours={() => [3]}
+                        onChange={(_time, timeStr) => { timeChanges.push(timeStr); }}
+                    />
+                    <Tabs defaultActiveKey="t1">
+                        <Tabs.TabPane tab="One" itemKey="t1">Body 1</Tabs.TabPane>
+                    </Tabs>
+                    <Tree aria-label="Small Tree" treeData={[{ key: 'k1', value: 'v1', label: 'Node 1' }]} />
+                    <Transfer dataSource={[{ key: 'tk1', value: 'tv1', label: 'Item 1' }]} />
+                </div>
+            );
+
+            const snap = await bridge.snapshot();
+            expect(JSON.stringify(snap)).not.toContain('sk_textarea_secret');
+            expect(JSON.stringify(snap)).not.toContain('987654');
+
+            const all = flattenNodes(snap.components);
+            const secretTextArea = all.find(n => n.type === 'textarea' && n.label === 'Secret Key');
+            const secretNum = all.find(n => n.type === 'input-number' && n.label === 'Secret PIN');
+            const shortCode = all.find(n => n.type === 'input' && n.label === 'Short Code');
+            const shortNote = all.find(n => n.type === 'textarea' && n.label === 'Short Note');
+            const lockedSelect = all.find(n => n.type === 'select' && n.label === 'Locked Multi Select');
+            const cascader = all.find(n => n.type === 'cascader' && n.label === 'Region Cascader');
+            const datePicker = all.find(n => n.type === 'date-picker' && n.label === 'Booking Date');
+            const timePicker = all.find(n => n.type === 'time-picker' && n.label === 'Meeting Time');
+            const tabs = all.find(n => n.type === 'tabs');
+            const tree = all.find(n => n.type === 'tree' && n.label === 'Small Tree');
+            const transfer = all.find(n => n.type === 'transfer');
+
+            expect(secretTextArea?.state?.value).toBe('[redacted]');
+            expect(secretNum?.state?.value).toBe('[redacted]');
+
+            if (!shortCode || !shortNote || !lockedSelect || !cascader || !datePicker || !timePicker || !tabs || !tree || !transfer) {
+                throw new Error('Expected all regression test components to be registered');
+            }
+
+            // Input & TextArea enforce maxLength.
+            await expect(bridge.act(shortCode.ref, 'setValue', { value: '12345' })).rejects.toThrow(/maxLength/i);
+            await expect(bridge.act(shortNote.ref, 'setValue', { value: '123456' })).rejects.toThrow(/maxLength/i);
+
+            // Multi-select keeps pre-selected disabled option, rejects removing it, allows adding enabled sibling.
+            await expect(bridge.act(lockedSelect.ref, 'setValue', { value: [] })).rejects.toThrow(/disabled/i);
+            const keepRes = await bridge.act(lockedSelect.ref, 'setValue', { value: ['locked', 'open'] });
+            expect(keepRes.ok).toBe(true);
+            expect(selectChanges[selectChanges.length - 1]).toEqual(['locked', 'open']);
+
+            // Cascader rejects duplicate ambiguous label, disabled ancestor branch, and non-leaf when changeOnSelect=false.
+            await expect(bridge.act(cascader.ref, 'setValue', { value: 'Downtown' })).rejects.toThrow(/ambiguous/i);
+            await expect(bridge.act(cascader.ref, 'setValue', { value: 'ca-dt' })).rejects.toThrow(/disabled/i);
+            await expect(bridge.act(cascader.ref, 'setValue', { value: 'us' })).rejects.toThrow(/not a leaf/i);
+
+            // DatePicker rejects invalid and disabled dates, accepts valid ISO date.
+            await expect(bridge.act(datePicker.ref, 'setValue', { value: 'not-a-date' })).rejects.toThrow(/Invalid date/i);
+            await expect(bridge.act(datePicker.ref, 'setValue', { value: '2025-01-01' })).rejects.toThrow(/disabled/i);
+            const isoRes = await bridge.act(datePicker.ref, 'setValue', { value: '2026-05-15T00:00:00.000Z' });
+            expect(isoRes.ok).toBe(true);
+            expect(dateChanges.length).toBe(1);
+
+            // TimePicker rejects invalid format and disabled hours without mutating inputValue.
+            await expect(bridge.act(timePicker.ref, 'setValue', { value: 'not-a-time' })).rejects.toThrow(/Invalid time/i);
+            await expect(bridge.act(timePicker.ref, 'setValue', { value: '03:15:00' })).rejects.toThrow(/disabled/i);
+            expect(timeChanges).toEqual([]);
+            const validTimeRes = await bridge.act(timePicker.ref, 'setValue', { value: '10:30:00' });
+            expect(validTimeRes.ok).toBe(true);
+            expect(timeChanges).toEqual(['10:30:00']);
+
+            // Tree, Tabs, and Transfer throw clean not-found errors instead of TypeError.
+            await expect(bridge.act(tabs.ref, 'setActiveKey', { key: 'missing' })).rejects.toThrow(/not found/i);
+            await expect(bridge.act(tree.ref, 'select', { value: 'missing' })).rejects.toThrow(/not found/i);
+            await expect(bridge.act(transfer.ref, 'select', { value: 'missing' })).rejects.toThrow(/not found/i);
         } finally {
             bridge.dispose();
         }

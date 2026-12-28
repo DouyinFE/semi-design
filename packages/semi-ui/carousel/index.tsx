@@ -315,49 +315,51 @@ class Carousel extends BaseComponent<CarouselProps, CarouselState> {
                 {this.renderIndicator()}
                 {this.renderArrow()}
                 <AgentComponent
-                    adapter={{
-                        type: 'carousel',
-                        getElement: () => this.rootRef.current,
-                        getState: () => ({
-                            activeIndex: this.state.activeIndex,
-                            count: this.getChildren().length,
-                        }),
-                        getItems: () =>
-                            this.getChildren().map((child, index) => ({
-                                index,
-                                active: index === this.state.activeIndex,
-                                text: extractAgentText(child),
-                            })),
-                        actions: {
-                            goTo: {
-                                description: 'Jump to slide by 0-based index',
-                                execute: (params?: Record<string, any>) => {
-                                    const index = Number(params?.index);
-                                    const total = this.getChildren().length;
-                                    if (!Number.isFinite(index) || index < 0 || index >= total) {
-                                        throw new Error(`Carousel index out of range: ${String(params?.index)}`);
-                                    }
-                                    this.goTo(index);
-                                },
-                            },
-                            next: {
-                                description: 'Move to next slide',
-                                execute: () => {
-                                    this.next();
-                                },
-                            },
-                            prev: {
-                                description: 'Move to previous slide',
-                                execute: () => {
-                                    this.prev();
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'carousel',
+        getElement: () => this.rootRef.current,
+        getState: () => ({
+            activeIndex: this.state.activeIndex,
+            count: this.getChildren().length,
+        }),
+        getItems: () =>
+            this.getChildren().map((child, index) => ({
+                index,
+                active: index === this.state.activeIndex,
+                text: extractAgentText(child),
+            })),
+        actions: {
+            goTo: {
+                description: 'Jump to slide by 0-based index',
+                execute: (params?: Record<string, any>) => {
+                    const index = Number(params?.index);
+                    const total = this.getChildren().length;
+                    if (!Number.isFinite(index) || index < 0 || index >= total) {
+                        throw new Error(`Carousel index out of range: ${String(params?.index)}`);
+                    }
+                    this.goTo(index);
+                },
+            },
+            next: {
+                description: 'Move to next slide',
+                execute: () => {
+                    this.next();
+                },
+            },
+            prev: {
+                description: 'Move to previous slide',
+                execute: () => {
+                    this.prev();
+                },
+            },
+        },
+    });
 }
 
 export default Carousel;

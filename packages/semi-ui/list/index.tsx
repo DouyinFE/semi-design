@@ -188,23 +188,25 @@ class List<T = any> extends BaseComponent<ListProps<T>> {
                 ) : null}
                 {loadMore ? loadMore : null}
                 <AgentComponent
-                    adapter={{
-                        type: 'list',
-                        getElement: () => this.rootRef.current,
-                        getMeta: () => ({
-                            label: extractAgentText(this.props.header) || undefined,
-                        }),
-                        getState: () => ({
-                            count: Array.isArray(this.props.dataSource)
-                                ? this.props.dataSource.length
-                                : React.Children.count(this.props.children),
-                            loading: Boolean(this.props.loading),
-                        }),
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'list',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: extractAgentText(this.props.header) || undefined,
+        }),
+        getState: () => ({
+            count: Array.isArray(this.props.dataSource)
+                ? this.props.dataSource.length
+                : React.Children.count(this.props.children),
+            loading: Boolean(this.props.loading),
+        }),
+    });
 }
 
 export default List;

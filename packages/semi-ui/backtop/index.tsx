@@ -129,22 +129,24 @@ export default class BackTop extends BaseComponent<BackTopProps, BackTopState> {
             >
                 {backtopBtn}
                 <AgentComponent
-                    adapter={{
-                        type: 'back-top',
-                        getElement: () => this.rootRef.current,
-                        getMeta: () => ({ label: 'Back to top' }),
-                        actions: {
-                            click: {
-                                description: 'Scroll back to top',
-                                execute: () => {
-                                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any);
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         ) : null;
         return content;
     }
+
+    getAgentAdapter = () => ({
+        type: 'back-top',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({ label: 'Back to top' }),
+        actions: {
+            click: {
+                description: 'Scroll back to top',
+                execute: () => {
+                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any);
+                },
+            },
+        },
+    });
 }

@@ -185,60 +185,62 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
                     onBlur={e => this.handleBlur(e)}
                 />
                 <AgentComponent
-                    adapter={{
-                        type: 'switch',
-                        getElement: () => this.wrapperRef.current || this.switchRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'],
-                            disabled: Boolean(this.state.nativeControlDisabled || this.props.disabled),
-                            pending: Boolean(this.props.loading),
-                        }),
-                        getState: () => ({
-                            checked: Boolean(this.state.nativeControlChecked),
-                        }),
-                        actions: {
-                            toggle: {
-                                description: 'Toggle the switch on or off',
-                                execute: () => {
-                                    if (this.state.nativeControlDisabled || this.props.disabled || this.props.loading) {
-                                        throw new Error('Switch is disabled or loading.');
-                                    }
-                                    const next = !this.state.nativeControlChecked;
-                                    this.foundation.handleChange(next, {
-                                        target: { checked: next },
-                                        currentTarget: { checked: next },
-                                    } as React.ChangeEvent<HTMLInputElement>);
-                                },
-                            },
-                            setChecked: {
-                                description: 'Set the switch checked state',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        checked: { type: 'boolean' },
-                                    },
-                                    required: ['checked'],
-                                },
-                                execute: input => {
-                                    if (this.state.nativeControlDisabled || this.props.disabled || this.props.loading) {
-                                        throw new Error('Switch is disabled or loading.');
-                                    }
-                                    const next = Boolean(input.checked);
-                                    if (next === Boolean(this.state.nativeControlChecked)) {
-                                        return;
-                                    }
-                                    this.foundation.handleChange(next, {
-                                        target: { checked: next },
-                                        currentTarget: { checked: next },
-                                    } as React.ChangeEvent<HTMLInputElement>);
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'switch',
+        getElement: () => this.wrapperRef.current || this.switchRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'],
+            disabled: Boolean(this.state.nativeControlDisabled || this.props.disabled),
+            pending: Boolean(this.props.loading),
+        }),
+        getState: () => ({
+            checked: Boolean(this.state.nativeControlChecked),
+        }),
+        actions: {
+            toggle: {
+                description: 'Toggle the switch on or off',
+                execute: () => {
+                    if (this.state.nativeControlDisabled || this.props.disabled || this.props.loading) {
+                        throw new Error('Switch is disabled or loading.');
+                    }
+                    const next = !this.state.nativeControlChecked;
+                    this.foundation.handleChange(next, {
+                        target: { checked: next },
+                        currentTarget: { checked: next },
+                    } as React.ChangeEvent<HTMLInputElement>);
+                },
+            },
+            setChecked: {
+                description: 'Set the switch checked state',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        checked: { type: 'boolean' as const },
+                    },
+                    required: ['checked'],
+                },
+                execute: input => {
+                    if (this.state.nativeControlDisabled || this.props.disabled || this.props.loading) {
+                        throw new Error('Switch is disabled or loading.');
+                    }
+                    const next = Boolean(input.checked);
+                    if (next === Boolean(this.state.nativeControlChecked)) {
+                        return;
+                    }
+                    this.foundation.handleChange(next, {
+                        target: { checked: next },
+                        currentTarget: { checked: next },
+                    } as React.ChangeEvent<HTMLInputElement>);
+                },
+            },
+        },
+    });
 }
 
 export default Switch;

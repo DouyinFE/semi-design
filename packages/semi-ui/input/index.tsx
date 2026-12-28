@@ -9,18 +9,9 @@ import '@douyinfe/semi-foundation/input/input.scss';
 import { isString, noop, isFunction, isUndefined } from 'lodash';
 import { IconClear, IconEyeOpened, IconEyeClosedSolid } from '@douyinfe/semi-icons';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText } from '../_utils/agent';
+import { extractAgentText, isAgentSecretProp } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
-
-function isAgentSecretProp(value: unknown): boolean {
-    return (
-        value !== undefined &&
-        value !== null &&
-        value !== false &&
-        String(value).trim().toLowerCase() !== 'false'
-    );
-}
 
 const sizeSet = strings.SIZE;
 const statusSet = strings.STATUS;
@@ -582,65 +573,78 @@ class Input extends BaseComponent<InputProps, InputState> {
                 {this.renderSuffix(suffixAllowClear)}
                 {this.renderModeBtn()}
                 {this.renderAppend()}
-                <AgentComponent
-                    adapter={{
-                        type: 'input',
-                        getElement: () => this.wrapperRef.current || this.inputRef.current,
-                        getMeta: () => {
-                            const isSecret =
-                                this.props.mode === 'password' ||
-                                this.props.type === 'password' ||
-                                isAgentSecretProp((this.props as Record<string, unknown>)['data-agent-secret']);
-                            return {
-                                label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
-                                disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
-                                ...(isSecret ? { secret: true } : {}),
-                            };
-                        },
-                        getState: () => ({
-                            value: this.state.value === null || this.state.value === undefined ? '' : String(this.state.value),
-                        }),
-                        actions: {
-                            setValue: {
-                                description: 'Set the text value of this input',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        value: { type: 'string' },
-                                    },
-                                    required: ['value'],
-                                },
-                                execute: input => {
-                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
-                                        throw new Error('Input is disabled or read-only.');
-                                    }
-                                    const nextValue = input.value === undefined || input.value === null ? '' : String(input.value);
-                                    const syntheticEvent = {
-                                        target: { value: nextValue },
-                                        currentTarget: { value: nextValue },
-                                    } as React.ChangeEvent<HTMLInputElement>;
-                                    this.foundation.handleChange(nextValue, syntheticEvent);
-                                },
-                            },
-                            clear: {
-                                description: 'Clear the input value',
-                                execute: () => {
-                                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
-                                        throw new Error('Input is disabled or read-only.');
-                                    }
-                                    const syntheticEvent = {
-                                        target: { value: '' },
-                                        currentTarget: { value: '' },
-                                    } as React.ChangeEvent<HTMLInputElement>;
-                                    this.foundation.handleChange('', syntheticEvent);
-                                },
-                            },
-                        },
-                    }}
-                />
+                <AgentComponent enabled={type !== 'hidden'} getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'input',
+        getElement: () => this.wrapperRef.current || this.inputRef.current,
+        getMeta: () => {
+            const isSecret =
+                this.props.mode === 'password' ||
+                this.props.type === 'password' ||
+                isAgentSecretProp((this.props as Record<string, unknown>)['data-agent-secret']);
+            return {
+                label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
+                disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+                ...(isSecret ? { secret: true } : {}),
+            };
+        },
+        getState: () => ({
+            value: this.state.value === null || this.state.value === undefined ? '' : String(this.state.value),
+        }),
+        actions: {
+            setValue: {
+                description: 'Set the text value of this input',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: { type: 'string' as const },
+                    },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.type === 'hidden') {
+                        throw new Error('Hidden input cannot be modified.');
+                    }
+                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                        throw new Error('Input is disabled or read-only.');
+                    }
+                    const nextValue = input.value === undefined || input.value === null ? '' : String(input.value);
+                    if (
+                        typeof this.props.maxLength === 'number' &&
+                        !isFunction(this.props.getValueLength) &&
+                        nextValue.length > this.props.maxLength
+                    ) {
+                        throw new Error(`Input value exceeds maxLength (${this.props.maxLength}).`);
+                    }
+                    const syntheticEvent = {
+                        target: { value: nextValue },
+                        currentTarget: { value: nextValue },
+                    } as React.ChangeEvent<HTMLInputElement>;
+                    this.foundation.handleChange(nextValue, syntheticEvent);
+                },
+            },
+            clear: {
+                description: 'Clear the input value',
+                execute: () => {
+                    if (this.props.type === 'hidden') {
+                        throw new Error('Hidden input cannot be modified.');
+                    }
+                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                        throw new Error('Input is disabled or read-only.');
+                    }
+                    const syntheticEvent = {
+                        target: { value: '' },
+                        currentTarget: { value: '' },
+                    } as React.ChangeEvent<HTMLInputElement>;
+                    this.foundation.handleChange('', syntheticEvent);
+                },
+            },
+        },
+    });
 }
 
 const ForwardInput = React.forwardRef<HTMLInputElement, Omit<InputProps, 'forwardRef'>>((props, ref) => <Input {...props} forwardRef={ref} />);

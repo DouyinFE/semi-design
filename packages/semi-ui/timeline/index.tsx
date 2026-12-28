@@ -96,41 +96,43 @@ class Timeline extends PureComponent<TimelineProps> {
             <ul ref={this.rootRef} aria-label={this.props['aria-label']} style={style} className={classString} {...getDataAttr(rest)}>
                 {items}
                 <AgentComponent
-                    adapter={{
-                        type: 'timeline',
-                        getElement: () => this.rootRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'] || undefined,
-                        }),
-                        getState: () => ({
-                            mode: this.props.mode,
-                            count: Array.isArray(this.props.dataSource) && this.props.dataSource.length > 0
-                                ? this.props.dataSource.length
-                                : React.Children.count(this.props.children),
-                        }),
-                        getItems: () => {
-                            if (Array.isArray(this.props.dataSource) && this.props.dataSource.length > 0) {
-                                return this.props.dataSource.map((item, index) => ({
-                                    index,
-                                    time: extractAgentText(item.time),
-                                    content: extractAgentText(item.content),
-                                    type: item.type,
-                                }));
-                            }
-                            return React.Children.toArray(this.props.children).map((child: any, index) => ({
-                                index,
-                                time: React.isValidElement(child) ? extractAgentText((child.props as any)?.time) : undefined,
-                                content: React.isValidElement(child)
-                                    ? extractAgentText((child.props as any)?.children)
-                                    : extractAgentText(child),
-                                type: React.isValidElement(child) ? (child.props as any)?.type : undefined,
-                            }));
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </ul>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'timeline',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'] || undefined,
+        }),
+        getState: () => ({
+            mode: this.props.mode,
+            count: Array.isArray(this.props.dataSource) && this.props.dataSource.length > 0
+                ? this.props.dataSource.length
+                : React.Children.count(this.props.children),
+        }),
+        getItems: () => {
+            if (Array.isArray(this.props.dataSource) && this.props.dataSource.length > 0) {
+                return this.props.dataSource.map((item, index) => ({
+                    index,
+                    time: extractAgentText(item.time),
+                    content: extractAgentText(item.content),
+                    type: item.type,
+                }));
+            }
+            return React.Children.toArray(this.props.children).map((child: any, index) => ({
+                index,
+                time: React.isValidElement(child) ? extractAgentText((child.props as any)?.time) : undefined,
+                content: React.isValidElement(child)
+                    ? extractAgentText((child.props as any)?.children)
+                    : extractAgentText(child),
+                type: React.isValidElement(child) ? (child.props as any)?.type : undefined,
+            }));
+        },
+    });
 }
 
 export default Timeline;

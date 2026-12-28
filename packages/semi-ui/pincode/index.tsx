@@ -157,68 +157,69 @@ class PinCode extends BaseComponent<PinCodeProps, PinCodeState> {
         }
         return <div ref={this.wrapperRef} className={cls(`${cssClasses.PREFIX}-wrapper`, this.props.className)} style={this.props.style} onBlur={this.handleBlur}>
             {inputElements}
-            <AgentComponent
-                adapter={{
-                    type: 'pin-code',
-                    getElement: () => this.wrapperRef.current,
-                    getMeta: () => ({
-                        label: this.props['aria-label'] || undefined,
-                        secret: true,
-                        disabled: Boolean(this.props.disabled),
-                    }),
-                    getState: () => ({
-                        value: this.state.valueList.join(''),
-                        count: this.props.count,
-                    }),
-                    actions: {
-                        setValue: {
-                            description: 'Fill pin code digits/characters',
-                            inputSchema: {
-                                type: 'object',
-                                properties: { value: { type: 'string' } },
-                                required: ['value'],
-                            },
-                            execute: input => {
-                                if (this.props.disabled) {
-                                    throw new Error('PinCode is disabled.');
-                                }
-                                const raw = String(input.value ?? '');
-                                const count = this.props.count ?? 6;
-                                const chars = raw.slice(0, count).split('');
-                                for (const ch of chars) {
-                                    if (!this.foundation.validateValue(ch)) {
-                                        throw new Error(`Invalid PinCode character "${ch}".`);
-                                    }
-                                }
-                                if (!('value' in this.props)) {
-                                    this.foundation.updateValueList(chars);
-                                }
-                                const joined = chars.join('');
-                                this.props.onChange?.(joined);
-                                if (chars.length >= count) {
-                                    this.props.onComplete?.(joined);
-                                }
-                            },
-                        },
-                        clear: {
-                            description: 'Clear pin code',
-                            execute: () => {
-                                if (this.props.disabled) {
-                                    throw new Error('PinCode is disabled.');
-                                }
-                                if (!('value' in this.props)) {
-                                    this.foundation.updateValueList([]);
-                                }
-                                this.props.onChange?.('');
-                            },
-                        },
-                    },
-                }}
-            />
+            <AgentComponent getAdapter={this.getAgentAdapter} />
         </div>;
     }
 
-
+    getAgentAdapter = () => ({
+        type: 'pin-code',
+        getElement: () => this.wrapperRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'] || undefined,
+            secret: true,
+            disabled: Boolean(this.props.disabled),
+        }),
+        getState: () => ({
+            value: this.state.valueList.join(''),
+            count: this.props.count,
+        }),
+        actions: {
+            setValue: {
+                description: 'Fill pin code digits/characters',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: { value: { type: 'string' as const } },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.disabled) {
+                        throw new Error('PinCode is disabled.');
+                    }
+                    const raw = String(input.value ?? '');
+                    const count = this.props.count ?? 6;
+                    if (raw.length > count) {
+                        throw new Error(`PinCode accepts at most ${count} characters.`);
+                    }
+                    const chars = raw.split('');
+                    for (const ch of chars) {
+                        if (!this.foundation.validateValue(ch)) {
+                            throw new Error(`Invalid PinCode character "${ch}".`);
+                        }
+                    }
+                    if (!('value' in this.props)) {
+                        this.foundation.updateValueList(chars);
+                    }
+                    const joined = chars.join('');
+                    this.props.onChange?.(joined);
+                    if (chars.length >= count) {
+                        this.props.onComplete?.(joined);
+                    }
+                },
+            },
+            clear: {
+                description: 'Clear pin code',
+                execute: () => {
+                    if (this.props.disabled) {
+                        throw new Error('PinCode is disabled.');
+                    }
+                    if (!('value' in this.props)) {
+                        this.foundation.updateValueList([]);
+                    }
+                    this.props.onChange?.('');
+                },
+            },
+        },
+    });
 }
 
 export default PinCode;

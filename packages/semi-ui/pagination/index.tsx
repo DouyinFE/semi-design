@@ -534,69 +534,7 @@ export default class Pagination extends BaseComponent<PaginationProps, Paginatio
     renderAgentBridge() {
         return (
             <AgentComponent
-                adapter={{
-                    type: 'pagination',
-                    getElement: () => this.rootRef.current,
-                    getMeta: () => ({
-                        disabled: Boolean(this.props.disabled),
-                    }),
-                    getState: () => {
-                        const { currentPage, pageSize, total } = this.state;
-                        return {
-                            currentPage,
-                            pageSize,
-                            total,
-                            totalPages: pageSize > 0 ? Math.ceil(total / pageSize) : 0,
-                        };
-                    },
-                    actions: {
-                        setPage: {
-                            description: 'Navigate to a 1-based page number',
-                            inputSchema: {
-                                type: 'object',
-                                properties: {
-                                    page: { type: 'number' },
-                                },
-                                required: ['page'],
-                            },
-                            execute: input => {
-                                if (this.props.disabled) {
-                                    throw new Error('Pagination is disabled.');
-                                }
-                                const page = Number(input.page);
-                                const totalPages = Math.max(1, Math.ceil(this.state.total / (this.state.pageSize || 1)));
-                                if (!Number.isInteger(page) || page < 1 || page > totalPages) {
-                                    throw new Error(`Invalid page ${String(input.page)} (expected 1..${totalPages}).`);
-                                }
-                                this.foundation.goPage(page);
-                            },
-                        },
-                        ...(this.props.showSizeChanger
-                            ? {
-                                setPageSize: {
-                                    description: 'Change number of items per page',
-                                    inputSchema: {
-                                        type: 'object',
-                                        properties: {
-                                            pageSize: { type: 'number' },
-                                        },
-                                        required: ['pageSize'],
-                                    },
-                                    execute: input => {
-                                        if (this.props.disabled) {
-                                            throw new Error('Pagination is disabled.');
-                                        }
-                                        const nextSize = Number(input.pageSize);
-                                        if (!Number.isInteger(nextSize) || nextSize <= 0) {
-                                            throw new Error(`Invalid pageSize ${String(input.pageSize)}.`);
-                                        }
-                                        this.foundation.changePageSize(nextSize);
-                                    },
-                                },
-                            }
-                            : {}),
-                    },
-                }}
+                getAdapter={this.getAgentAdapter}
                 />
         );
     }
@@ -616,4 +554,74 @@ export default class Pagination extends BaseComponent<PaginationProps, Paginatio
             </LocaleConsumer>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'pagination',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            disabled: Boolean(this.props.disabled),
+        }),
+        getState: () => {
+            const { currentPage, pageSize, total } = this.state;
+            return {
+                currentPage,
+                pageSize,
+                total,
+                totalPages: pageSize > 0 ? Math.ceil(total / pageSize) : 0,
+            };
+        },
+        actions: {
+            setPage: {
+                description: 'Navigate to a 1-based page number',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        page: { type: 'number' as const },
+                    },
+                    required: ['page'],
+                },
+                execute: input => {
+                    if (this.props.disabled) {
+                        throw new Error('Pagination is disabled.');
+                    }
+                    const page = Number(input.page);
+                    const totalPages = Math.max(1, Math.ceil(this.state.total / (this.state.pageSize || 1)));
+                    if (!Number.isInteger(page) || page < 1 || page > totalPages) {
+                        throw new Error(`Invalid page ${String(input.page)} (expected 1..${totalPages}).`);
+                    }
+                    this.foundation.goPage(page);
+                },
+            },
+            ...(this.props.showSizeChanger
+                ? {
+                    setPageSize: {
+                        description: 'Change number of items per page',
+                        inputSchema: {
+                            type: 'object' as const,
+                            properties: {
+                                pageSize: { type: 'number' as const },
+                            },
+                            required: ['pageSize'],
+                        },
+                        execute: input => {
+                            if (this.props.disabled) {
+                                throw new Error('Pagination is disabled.');
+                            }
+                            const nextSize = Number(input.pageSize);
+                            if (!Number.isInteger(nextSize) || nextSize <= 0) {
+                                throw new Error(`Invalid pageSize ${String(input.pageSize)}.`);
+                            }
+                            const allowedSizes = this.props.pageSizeOpts;
+                            if (Array.isArray(allowedSizes) && allowedSizes.length > 0 && !allowedSizes.includes(nextSize)) {
+                                throw new Error(
+                                    `Invalid pageSize ${String(input.pageSize)} (allowed: ${allowedSizes.join(', ')}).`
+                                );
+                            }
+                            this.foundation.changePageSize(nextSize);
+                        },
+                    },
+                }
+                : {}),
+        },
+    });
 }

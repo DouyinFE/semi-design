@@ -349,47 +349,52 @@ export default class Rating extends BaseComponent<RatingProps, RatingState> {
                     {itemList}
                 </ul>
                 <AgentComponent
-                    adapter={{
-                        type: 'rating',
-                        getElement: () => this.rate,
-                        getMeta: () => ({
-                            label: this.props['aria-label'] || undefined,
-                            disabled: Boolean(this.props.disabled),
-                        }),
-                        getState: () => ({
-                            value: this.state.value,
-                            count: this.props.count,
-                            ...(this.props.allowHalf ? { allowHalf: true } : {}),
-                        }),
-                        actions: {
-                            setValue: {
-                                description: 'Set rating score between 0 and count',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        value: { type: 'number', minimum: 0 },
-                                    },
-                                    required: ['value'],
-                                },
-                                execute: input => {
-                                    if (this.props.disabled) {
-                                        throw new Error('Rating is disabled.');
-                                    }
-                                    const num = Number(input.value);
-                                    const maxCount = this.props.count ?? 5;
-                                    if (!Number.isFinite(num) || num < 0 || num > maxCount) {
-                                        throw new Error(`Rating value must be between 0 and ${maxCount}.`);
-                                    }
-                                    const normalized = this.props.allowHalf
-                                        ? Math.round(num * 2) / 2
-                                        : Math.round(num);
-                                    this.adapter.updateValue(normalized);
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'rating',
+        getElement: () => this.rate,
+        getMeta: () => ({
+            label: this.props['aria-label'] || undefined,
+            disabled: Boolean(this.props.disabled),
+        }),
+        getState: () => ({
+            value: this.state.value,
+            count: this.props.count,
+            ...(this.props.allowHalf ? { allowHalf: true } : {}),
+        }),
+        actions: {
+            setValue: {
+                description: 'Set rating score between 0 and count',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: { type: 'number' as const, minimum: 0 },
+                    },
+                    required: ['value'],
+                },
+                execute: input => {
+                    if (this.props.disabled) {
+                        throw new Error('Rating is disabled.');
+                    }
+                    const num = Number(input.value);
+                    const maxCount = this.props.count ?? 5;
+                    if (!Number.isFinite(num) || num < 0 || num > maxCount) {
+                        throw new Error(`Rating value must be between 0 and ${maxCount}.`);
+                    }
+                    const normalized = this.props.allowHalf
+                        ? Math.round(num * 2) / 2
+                        : Math.round(num);
+                    if (normalized === 0 && this.props.allowClear === false && this.state.value !== 0) {
+                        throw new Error('Rating cannot be cleared when allowClear is false.');
+                    }
+                    this.adapter.updateValue(normalized);
+                },
+            },
+        },
+    });
 }

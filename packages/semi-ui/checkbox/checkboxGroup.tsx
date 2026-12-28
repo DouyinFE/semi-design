@@ -8,7 +8,7 @@ import { Context } from './context';
 import { isEqual } from 'lodash';
 import Checkbox, { CheckboxEvent } from './checkbox';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText } from '../_utils/agent';
+import { extractAgentText, resolveAgentOption } from '../_utils/agent';
 
 export type CheckboxDirection = 'horizontal' | 'vertical';
 export type CheckboxType = 'default' | 'card' | 'pureCard';
@@ -173,33 +173,6 @@ class CheckboxGroup extends BaseComponent<CheckboxGroupProps, CheckboxGroupState
             inner = (React.Children.toArray(children) as React.ReactElement<any>[]).map(itm => React.cloneElement(itm, { role: 'listitem' }));
         }
 
-        const collectAgentItems = (): Record<string, unknown>[] => {
-            if (Array.isArray(options)) {
-                return options.map(opt => {
-                    if (typeof opt === 'string') {
-                        return { value: opt, label: opt };
-                    }
-                    return {
-                        value: opt.value,
-                        label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
-                        ...(opt.disabled ? { disabled: true } : {}),
-                    };
-                });
-            }
-            const items: Record<string, unknown>[] = [];
-            React.Children.forEach(children, child => {
-                if (React.isValidElement(child) && 'value' in (child.props as Record<string, unknown>)) {
-                    const p = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean };
-                    items.push({
-                        value: p.value,
-                        label: extractAgentText(p.children) ?? String(p.value ?? ''),
-                        ...(p.disabled ? { disabled: true } : {}),
-                    });
-                }
-            });
-            return items;
-        };
-
         return (
             <Context.Provider
                 value={{
@@ -232,54 +205,107 @@ class CheckboxGroup extends BaseComponent<CheckboxGroupProps, CheckboxGroupState
                 >
                     {inner}
                 </div>
-                <AgentComponent
-                    adapter={{
-                        type: 'checkbox-group',
-                        getElement: () => this.wrapperRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'],
-                            disabled: Boolean(this.props.disabled),
-                        }),
-                        getState: () => ({
-                            value: Array.isArray(this.state.value) ? [...this.state.value] : [],
-                        }),
-                        getItems: collectAgentItems,
-                        actions: {
-                            setValue: {
-                                description: 'Set the selected values for this checkbox group',
-                                inputSchema: {
-                                    type: 'object',
-                                    properties: {
-                                        value: {
-                                            type: 'array',
-                                            items: {
-                                                type: ['string', 'number'],
-                                                description: 'Option value (string or number)',
-                                            },
-                                        },
-                                    },
-                                    required: ['value'],
-                                },
-                                execute: input => {
-                                    if (this.props.disabled) {
-                                        throw new Error('CheckboxGroup is disabled.');
-                                    }
-                                    if (!Array.isArray(input.value)) {
-                                        throw new Error('value must be an array.');
-                                    }
-                                    const nextValues = [...input.value];
-                                    if (!('value' in this.props)) {
-                                        this.setState({ value: nextValues });
-                                    }
-                                    this.props.onChange?.(nextValues);
-                                },
-                            },
-                        },
-                    }}
-                />
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </Context.Provider>
         );
     }
+
+    collectAgentItems = (): Array<{ value: unknown; label: string; disabled?: boolean }> => {
+        const { options, children } = this.props;
+        if (Array.isArray(options)) {
+            return options.map(opt => {
+                if (typeof opt === 'string') {
+                    return { value: opt, label: opt };
+                }
+                return {
+                    value: opt.value,
+                    label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
+                    ...(opt.disabled ? { disabled: true } : {}),
+                };
+            });
+        }
+        const items: Array<{ value: unknown; label: string; disabled?: boolean }> = [];
+        React.Children.forEach(children, child => {
+            if (React.isValidElement(child) && 'value' in (child.props as Record<string, unknown>)) {
+                const p = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean };
+                items.push({
+                    value: p.value,
+                    label: extractAgentText(p.children) ?? String(p.value ?? ''),
+                    ...(p.disabled ? { disabled: true } : {}),
+                });
+            }
+        });
+        return items;
+    };
+
+    getAgentAdapter = () => ({
+        type: 'checkbox-group',
+        getElement: () => this.wrapperRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'],
+            disabled: Boolean(this.props.disabled),
+        }),
+        getState: () => ({
+            value: Array.isArray(this.state.value) ? [...this.state.value] : [],
+        }),
+        getItems: this.collectAgentItems,
+        actions: {
+            setValue: {
+                description: 'Set the selected values for this checkbox group',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: {
+                            type: 'array' as const,
+                            items: {
+                                type: ['string', 'number'] as const,
+                                description: 'Option value (string or number) or label',
+                            },
+                        },
+                    },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.disabled) {
+                        throw new Error('CheckboxGroup is disabled.');
+                    }
+                    if (!Array.isArray(input.value)) {
+                        throw new Error('value must be an array.');
+                    }
+                    const items = this.collectAgentItems();
+                    const currentValues = Array.isArray(this.state.value) ? this.state.value : [];
+                    const nextValues: unknown[] = [];
+                    for (const target of input.value) {
+                        const matched = resolveAgentOption(
+                            items,
+                            target,
+                            item => item.value,
+                            item => item.label,
+                            'Checkbox option'
+                        );
+                        if (!matched) {
+                            throw new Error(`Checkbox option "${String(target)}" not found.`);
+                        }
+                        if (matched.disabled && !currentValues.includes(matched.value)) {
+                            throw new Error(`Checkbox option "${matched.label}" is disabled.`);
+                        }
+                        if (!nextValues.includes(matched.value)) {
+                            nextValues.push(matched.value);
+                        }
+                    }
+                    for (const item of items) {
+                        if (item.disabled && currentValues.includes(item.value) && !nextValues.includes(item.value)) {
+                            throw new Error(`Checkbox option "${item.label}" is disabled and cannot be unchecked.`);
+                        }
+                    }
+                    if (!('value' in this.props)) {
+                        this.setState({ value: nextValues });
+                    }
+                    this.props.onChange?.(nextValues);
+                },
+            },
+        },
+    });
 }
 
 export default CheckboxGroup;

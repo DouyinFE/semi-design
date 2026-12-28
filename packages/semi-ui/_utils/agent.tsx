@@ -1,24 +1,16 @@
 import React from 'react';
 
 /**
- * Composes multiple React refs without overwriting external or wrapper refs
- * (e.g. forwardRef, Tooltip, Popover, Dropdown).
+ * Returns true when a direct `data-agent-secret` prop value opts into secret redaction.
+ * Explicit falsy values (`false`, `'false'`, `null`, `undefined`) do not mark the field secret.
  */
-export function composeAgentRef<T>(
-    ...refs: Array<React.Ref<T> | undefined | null>
-): React.RefCallback<T> {
-    return (node: T | null) => {
-        for (const ref of refs) {
-            if (!ref) {
-                continue;
-            }
-            if (typeof ref === 'function') {
-                ref(node);
-            } else {
-                (ref as React.MutableRefObject<T | null>).current = node;
-            }
-        }
-    };
+export function isAgentSecretProp(value: unknown): boolean {
+    return (
+        value !== undefined &&
+        value !== null &&
+        value !== false &&
+        String(value).trim().toLowerCase() !== 'false'
+    );
 }
 
 /**
@@ -123,6 +115,41 @@ export function toAgentSerializable(value: unknown, depth = 0): unknown {
             }
         }
         return result;
+    }
+    return undefined;
+}
+
+/**
+ * Deterministically resolves an option by exact value first, falling back to a unique
+ * plain-text label match. Throws on ambiguity instead of guessing.
+ */
+export function resolveAgentOption<T>(
+    options: readonly T[],
+    target: unknown,
+    getValue: (option: T) => unknown,
+    getLabel: (option: T) => string | undefined,
+    kind = 'Option'
+): T | undefined {
+    const exactMatches = options.filter(option => getValue(option) === target);
+    if (exactMatches.length === 1) {
+        return exactMatches[0];
+    }
+    if (exactMatches.length > 1) {
+        throw new Error(`Ambiguous ${kind.toLowerCase()} value "${String(target)}" (${exactMatches.length} matches).`);
+    }
+
+    const targetLabel = String(target);
+    const labelMatches = options.filter(option => {
+        const label = getLabel(option);
+        return label !== undefined && label === targetLabel;
+    });
+    if (labelMatches.length === 1) {
+        return labelMatches[0];
+    }
+    if (labelMatches.length > 1) {
+        throw new Error(
+            `Ambiguous ${kind.toLowerCase()} label "${targetLabel}" (${labelMatches.length} matches). Pass an exact value instead.`
+        );
     }
     return undefined;
 }

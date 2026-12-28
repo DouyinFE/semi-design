@@ -339,34 +339,37 @@ class Radio extends BaseComponent<RadioProps, RadioState> {
                     onInputBlur={this.handleBlur}
                 />
                 {renderContent()}
-                <AgentComponent
-                    enabled={!this.isInGroup()}
-                    adapter={{
-                        type: 'radio',
-                        getElement: () => this.wrapperRef.current,
-                        getMeta: () => ({
-                            label: this.props['aria-label'] || extractAgentText(this.props.children),
-                            disabled: Boolean(isDisabled),
-                        }),
-                        getState: () => ({
-                            checked: Boolean(realChecked),
-                        }),
-                        actions: {
-                            select: {
-                                description: 'Select this radio option',
-                                execute: () => {
-                                    if (isDisabled) {
-                                        throw new Error('Radio is disabled.');
-                                    }
-                                    this.wrapperRef.current?.click();
-                                },
-                            },
-                        },
-                    }}
-                />
+                <AgentComponent enabled={!this.isInGroup()} getAdapter={this.getAgentAdapter} />
             </label>
         );
     }
+
+    getAgentAdapter = () => {
+        const isDisabled = () => Boolean(this.props.disabled || this.context?.radioGroup?.disabled);
+        const isChecked = () => Boolean(this.state.checked);
+        return {
+            type: 'radio',
+            getElement: () => this.wrapperRef.current,
+            getMeta: () => ({
+                label: this.props['aria-label'] || extractAgentText(this.props.children),
+                disabled: isDisabled(),
+            }),
+            getState: () => ({
+                checked: isChecked(),
+            }),
+            actions: {
+                select: {
+                    description: 'Select this radio option',
+                    execute: () => {
+                        if (isDisabled()) {
+                            throw new Error('Radio is disabled.');
+                        }
+                        this.wrapperRef.current?.click();
+                    },
+                },
+            },
+        };
+    };
 }
 Radio.elementType = 'Radio';
 

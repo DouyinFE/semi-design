@@ -112,42 +112,40 @@ class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>
     }
 
 
-    renderAgentBridge(withTriggerOverlay: boolean) {
-        return (
-            <AgentComponent
-                adapter={{
-                    type: 'color-picker',
-                    getElement: () =>
-                        withTriggerOverlay
-                            ? { root: this.triggerRef.current, overlay: this.pickerRef.current }
-                            : this.pickerRef.current,
-                    getState: () => {
-                        const currentColor = this.foundation.getCurrentColor();
-                        return {
-                            hex: currentColor?.hex,
-                            rgba: currentColor?.rgba,
-                        };
-                    },
-                    actions: {
-                        setColor: {
-                            description: 'Set color using a hex, rgb(), rgba(), or hsv() string',
-                            execute: (params?: Record<string, any>) => {
-                                const raw = String(params?.color ?? params?.hex ?? params?.value ?? '').trim();
-                                if (!raw) {
-                                    throw new Error('ColorPicker setColor requires a non-empty color string');
-                                }
-                                const parsed = ColorPicker.colorStringToValue(raw);
-                                if (this.props.alpha) {
-                                    this.foundation.handleChange(parsed.rgba, 'rgba');
-                                } else {
-                                    this.foundation.handleChange(parsed.hex, 'hex');
-                                }
-                            },
-                        },
-                    },
-                }}
-            />
-        );
+    getAgentAdapter = () => ({
+        type: 'color-picker',
+        getElement: () =>
+            this.props.usePopover
+                ? { root: this.triggerRef.current, overlay: this.pickerRef.current }
+                : this.pickerRef.current,
+        getState: () => {
+            const currentColor = this.foundation.getCurrentColor();
+            return {
+                hex: currentColor?.hex,
+                rgba: currentColor?.rgba,
+            };
+        },
+        actions: {
+            setColor: {
+                description: 'Set color using a hex, rgb(), rgba(), or hsv() string',
+                execute: (params?: Record<string, any>) => {
+                    const raw = String(params?.color ?? params?.hex ?? params?.value ?? '').trim();
+                    if (!raw) {
+                        throw new Error('ColorPicker setColor requires a non-empty color string');
+                    }
+                    const parsed = ColorPicker.colorStringToValue(raw);
+                    if (this.props.alpha) {
+                        this.foundation.handleChange(parsed.rgba, 'rgba');
+                    } else {
+                        this.foundation.handleChange(parsed.hex, 'hex');
+                    }
+                },
+            },
+        },
+    });
+
+    renderAgentBridge(_withTriggerOverlay?: boolean) {
+        return <AgentComponent getAdapter={this.getAgentAdapter} />;
     }
 
     renderPicker(includeBridge = true) {

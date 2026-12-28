@@ -254,21 +254,23 @@ class Card extends PureComponent<CardProps> {
                 {this.renderFooter()}
                 <AgentComponent
                     enabled={hasCardAgentMeta}
-                    adapter={{
-                        type: 'card',
-                        getElement: () => this.cardRef.current,
-                        getMeta: () => ({
-                            label:
-                                this.props['aria-label'] ||
-                                extractAgentText(this.props.title) ||
-                                extractAgentText(this.props.header),
-                            pending: Boolean(this.props.loading),
-                        }),
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'card',
+        getElement: () => this.cardRef.current,
+        getMeta: () => ({
+            label:
+                this.props['aria-label'] ||
+                extractAgentText(this.props.title) ||
+                extractAgentText(this.props.header),
+            pending: Boolean(this.props.loading),
+        }),
+    });
 }
 
 export default Card;

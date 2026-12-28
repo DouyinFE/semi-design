@@ -76,27 +76,29 @@ export default class FloatButton extends BaseComponent<FloatButtonProps, FloatBu
             >
                 {badge ? <Badge {...badge}>{body}</Badge> : body}
                 <AgentComponent
-                    adapter={{
-                        type: 'float-button',
-                        getElement: () => this.rootRef.current,
-                        getMeta: () => ({
-                            label: (this.props as any)['aria-label'] || (typeof this.props.href === 'string' ? this.props.href : undefined),
-                            disabled: Boolean(this.props.disabled),
-                        }),
-                        actions: {
-                            click: {
-                                description: 'Click floating button',
-                                execute: () => {
-                                    if (this.props.disabled) {
-                                        throw new Error('FloatButton is disabled');
-                                    }
-                                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any);
-                                },
-                            },
-                        },
-                    }}
+                    getAdapter={this.getAgentAdapter}
                 />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'float-button',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: (this.props as any)['aria-label'] || (typeof this.props.href === 'string' ? this.props.href : undefined),
+            disabled: Boolean(this.props.disabled),
+        }),
+        actions: {
+            click: {
+                description: 'Click floating button',
+                execute: () => {
+                    if (this.props.disabled) {
+                        throw new Error('FloatButton is disabled');
+                    }
+                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any);
+                },
+            },
+        },
+    });
 }
