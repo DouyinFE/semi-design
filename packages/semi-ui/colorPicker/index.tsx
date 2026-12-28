@@ -144,7 +144,7 @@ class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>
         },
     });
 
-    renderAgentBridge(_withTriggerOverlay?: boolean) {
+    renderAgentBridge() {
         return <AgentComponent getAdapter={this.getAgentAdapter} />;
     }
 
@@ -192,7 +192,7 @@ class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>
                 foundation={this.foundation}
                 defaultFormat={this.props.defaultFormat}/>
             {this.props.bottomSlot}
-            {includeBridge ? this.renderAgentBridge(false) : null}
+            {includeBridge ? this.renderAgentBridge() : null}
         </div>;
     }
 
@@ -212,7 +212,7 @@ class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>
                     aria-describedby={(this.props as any)['aria-describedby']}
                     aria-invalid={(this.props as any)['aria-invalid']}
                     className={cls(`${cssClasses.PREFIX}-popover-defaultChildren`)}>
-                    {this.renderAgentBridge(true)}
+                    {this.renderAgentBridge()}
                 </div>}
             </Popover>;
         } else {

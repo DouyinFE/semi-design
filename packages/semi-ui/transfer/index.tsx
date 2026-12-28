@@ -925,161 +925,130 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
         );
     }
 
-    getAgentAdapter = () => ({
-        type: 'transfer',
-        getElement: () => this.rootRef.current,
-        getMeta: () => ({
-            disabled: Boolean(this.props.disabled),
-        }),
-        getState: () => {
-            const { values } = this.foundation.getValuesAndItemsFromMap(this.state.selectedItems);
-            return {
-                selectedValues: toAgentSerializable(values),
-                selectedKeys: Array.from(this.state.selectedItems.keys()),
-                totalCount: this.state.data.length,
-            };
-        },
-        getItems: () =>
-            this.state.data.map(item => ({
-                key: item.key,
-                value: toAgentSerializable(item.value),
-                label: extractAgentText(item.label),
-                selected: this.state.selectedItems.has(item.key),
-                disabled: Boolean(item.disabled),
-            })),
-        actions: {
-            select: {
-                description: 'Select item(s) by key, value, or label',
-                execute: (params?: Record<string, any>) => {
-                    if (this.props.disabled) {
-                        throw new Error('Transfer is disabled');
-                    }
-                    const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
-                    const targets = Array.isArray(raw) ? raw : [raw];
-                    const resolveItem = (target: unknown) => {
-                        const byKey = this.state.data.find(d => d.key === target);
-                        if (byKey) {
-                            return byKey;
+    getAgentAdapter = () => {
+        const resolveItem = (target: unknown) => {
+            const byKey = this.state.data.find(d => d.key === target);
+            if (byKey) {
+                return byKey;
+            }
+            const matched = resolveAgentOption(
+                this.state.data,
+                target,
+                d => d.value,
+                d => extractAgentText(d.label),
+                'Transfer item'
+            );
+            if (!matched) {
+                throw new Error(`Transfer item not found: ${String(target)}`);
+            }
+            return matched;
+        };
+
+        return {
+            type: 'transfer',
+            getElement: () => this.rootRef.current,
+            getMeta: () => ({
+                disabled: Boolean(this.props.disabled),
+            }),
+            getState: () => {
+                const { values } = this.foundation.getValuesAndItemsFromMap(this.state.selectedItems);
+                return {
+                    selectedValues: toAgentSerializable(values),
+                    selectedKeys: Array.from(this.state.selectedItems.keys()),
+                    totalCount: this.state.data.length,
+                };
+            },
+            getItems: () =>
+                this.state.data.map(item => ({
+                    key: item.key,
+                    value: toAgentSerializable(item.value),
+                    label: extractAgentText(item.label),
+                    selected: this.state.selectedItems.has(item.key),
+                    disabled: Boolean(item.disabled),
+                })),
+            actions: {
+                select: {
+                    description: 'Select item(s) by key, value, or label',
+                    execute: (params?: Record<string, any>) => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
                         }
-                        const matched = resolveAgentOption(
-                            this.state.data,
-                            target,
-                            d => d.value,
-                            d => extractAgentText(d.label),
-                            'Transfer item'
-                        );
-                        if (!matched) {
-                            throw new Error(`Transfer item not found: ${String(target)}`);
+                        const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
+                        const targets = Array.isArray(raw) ? raw : [raw];
+                        for (const target of targets) {
+                            const item = resolveItem(target);
+                            if (item.disabled) {
+                                throw new Error(`Transfer item is disabled: ${String(target)}`);
+                            }
+                            if (!this.state.selectedItems.has(item.key)) {
+                                this.foundation.handleSelectOrRemove(item);
+                            }
                         }
-                        return matched;
-                    };
-                    for (const target of targets) {
-                        const item = resolveItem(target);
-                        if (item.disabled) {
-                            throw new Error(`Transfer item is disabled: ${String(target)}`);
+                    },
+                },
+                deselect: {
+                    description: 'Deselect item(s) by key, value, or label',
+                    execute: (params?: Record<string, any>) => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
                         }
-                        if (!this.state.selectedItems.has(item.key)) {
-                            this.foundation.handleSelectOrRemove(item);
+                        const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
+                        const targets = Array.isArray(raw) ? raw : [raw];
+                        for (const target of targets) {
+                            const item = resolveItem(target);
+                            if (item.disabled) {
+                                throw new Error(`Transfer item is disabled: ${String(target)}`);
+                            }
+                            if (this.state.selectedItems.has(item.key)) {
+                                this.foundation.handleSelectOrRemove(item);
+                            }
                         }
-                    }
+                    },
+                },
+                setValue: {
+                    description: 'Replace selected values with the given array',
+                    execute: (params?: Record<string, any>) => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
+                        }
+                        const raw = params?.values ?? params?.value;
+                        const targets = Array.isArray(raw) ? raw : [];
+                        const resolvedItems = targets.map(resolveItem);
+                        const desiredKeys = new Set(resolvedItems.map(item => item.key));
+                        for (const item of resolvedItems) {
+                            if (item.disabled && !this.state.selectedItems.has(item.key)) {
+                                throw new Error(`Transfer item is disabled: ${String(item.key)}`);
+                            }
+                        }
+                        for (const [key, item] of this.state.selectedItems.entries()) {
+                            if (item.disabled && !desiredKeys.has(key)) {
+                                throw new Error(`Transfer item is disabled: ${String(key)}`);
+                            }
+                        }
+                        this.foundation.handleSelect(resolvedItems.map(item => item.value));
+                    },
+                },
+                selectAll: {
+                    description: 'Select all available items',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
+                        }
+                        this.foundation.handleAll(true);
+                    },
+                },
+                clear: {
+                    description: 'Clear all selected items',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
+                        }
+                        this.foundation.handleClear();
+                    },
                 },
             },
-            deselect: {
-                description: 'Deselect item(s) by key, value, or label',
-                execute: (params?: Record<string, any>) => {
-                    if (this.props.disabled) {
-                        throw new Error('Transfer is disabled');
-                    }
-                    const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
-                    const targets = Array.isArray(raw) ? raw : [raw];
-                    const resolveItem = (target: unknown) => {
-                        const byKey = this.state.data.find(d => d.key === target);
-                        if (byKey) {
-                            return byKey;
-                        }
-                        const matched = resolveAgentOption(
-                            this.state.data,
-                            target,
-                            d => d.value,
-                            d => extractAgentText(d.label),
-                            'Transfer item'
-                        );
-                        if (!matched) {
-                            throw new Error(`Transfer item not found: ${String(target)}`);
-                        }
-                        return matched;
-                    };
-                    for (const target of targets) {
-                        const item = resolveItem(target);
-                        if (item.disabled) {
-                            throw new Error(`Transfer item is disabled: ${String(target)}`);
-                        }
-                        if (this.state.selectedItems.has(item.key)) {
-                            this.foundation.handleSelectOrRemove(item);
-                        }
-                    }
-                },
-            },
-            setValue: {
-                description: 'Replace selected values with the given array',
-                execute: (params?: Record<string, any>) => {
-                    if (this.props.disabled) {
-                        throw new Error('Transfer is disabled');
-                    }
-                    const raw = params?.values ?? params?.value;
-                    const targets = Array.isArray(raw) ? raw : [];
-                    const resolveItem = (target: unknown) => {
-                        const byKey = this.state.data.find(d => d.key === target);
-                        if (byKey) {
-                            return byKey;
-                        }
-                        const matched = resolveAgentOption(
-                            this.state.data,
-                            target,
-                            d => d.value,
-                            d => extractAgentText(d.label),
-                            'Transfer item'
-                        );
-                        if (!matched) {
-                            throw new Error(`Transfer item not found: ${String(target)}`);
-                        }
-                        return matched;
-                    };
-                    const resolvedItems = targets.map(resolveItem);
-                    const desiredKeys = new Set(resolvedItems.map(item => item.key));
-                    for (const item of resolvedItems) {
-                        if (item.disabled && !this.state.selectedItems.has(item.key)) {
-                            throw new Error(`Transfer item is disabled: ${String(item.key)}`);
-                        }
-                    }
-                    for (const [key, item] of this.state.selectedItems.entries()) {
-                        if (item.disabled && !desiredKeys.has(key)) {
-                            throw new Error(`Transfer item is disabled: ${String(key)}`);
-                        }
-                    }
-                    this.foundation.handleSelect(resolvedItems.map(item => item.value));
-                },
-            },
-            selectAll: {
-                description: 'Select all available items',
-                execute: () => {
-                    if (this.props.disabled) {
-                        throw new Error('Transfer is disabled');
-                    }
-                    this.foundation.handleAll(true);
-                },
-            },
-            clear: {
-                description: 'Clear all selected items',
-                execute: () => {
-                    if (this.props.disabled) {
-                        throw new Error('Transfer is disabled');
-                    }
-                    this.foundation.handleClear();
-                },
-            },
-        },
-    });
+        };
+    };
 }
 
 export default Transfer;
