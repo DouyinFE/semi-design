@@ -7,6 +7,7 @@ import {
     Checkbox,
     CheckboxGroup,
     DatePicker,
+    Descriptions,
     Dropdown,
     Form,
     Input,
@@ -1273,6 +1274,124 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             await expect(bridge.act(tabs.ref, 'setActiveKey', { key: 'missing' })).rejects.toThrow(/not found/i);
             await expect(bridge.act(tree.ref, 'select', { value: 'missing' })).rejects.toThrow(/not found/i);
             await expect(bridge.act(transfer.ref, 'select', { value: 'missing' })).rejects.toThrow(/not found/i);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('fires onChange on uncontrolled Select (single/multiple/clear), honors Popconfirm custom button onClick, and keeps Descriptions snapshots side-effect-free', async () => {
+        const singleChanges: unknown[] = [];
+        let singleCleared = 0;
+        const multiChanges: unknown[] = [];
+        let confirmDefaultCalled = 0;
+        let confirmCustomCalled = 0;
+        let cancelDefaultCalled = 0;
+        let cancelCustomCalled = 0;
+        let valueRenderCalls = 0;
+
+        const bridge = createBridgeHelpers({
+            confirm: () => true,
+        });
+        try {
+            render(
+                <div>
+                    <Select
+                        aria-label="Uncontrolled Single"
+                        defaultValue="a"
+                        showClear
+                        onChange={val => { singleChanges.push(val); }}
+                        onClear={() => { singleCleared += 1; }}
+                        optionList={[
+                            { value: 'a', label: 'Alpha' },
+                            { value: 'b', label: 'Beta' },
+                        ]}
+                    />
+                    <Select
+                        aria-label="Uncontrolled Multi"
+                        multiple
+                        defaultValue={['a']}
+                        onChange={val => { multiChanges.push(val); }}
+                        optionList={[
+                            { value: 'a', label: 'Alpha' },
+                            { value: 'b', label: 'Beta' },
+                        ]}
+                    />
+                    <Popconfirm
+                        visible
+                        trigger="custom"
+                        motion={false}
+                        title="Custom Button Popconfirm"
+                        onConfirm={() => { confirmDefaultCalled += 1; }}
+                        onCancel={() => { cancelDefaultCalled += 1; }}
+                        okButtonProps={{
+                            onClick: () => { confirmCustomCalled += 1; },
+                        }}
+                        cancelButtonProps={{
+                            onClick: () => { cancelCustomCalled += 1; },
+                        }}
+                    >
+                        <Button>Trigger</Button>
+                    </Popconfirm>
+                    <Descriptions
+                        data={[
+                            {
+                                key: 'API Secret',
+                                value: () => {
+                                    valueRenderCalls += 1;
+                                    return <span data-agent-secret="true">sk_desc_secret_999</span>;
+                                },
+                            },
+                            { key: 'Env', value: 'production' },
+                        ]}
+                    />
+                </div>
+            );
+
+            const renderCallsBeforeSnapshot = valueRenderCalls;
+            const snap = await bridge.snapshot();
+            // Snapshot must not re-invoke Descriptions render functions or leak child secret values.
+            expect(valueRenderCalls).toBe(renderCallsBeforeSnapshot);
+            expect(JSON.stringify(snap)).not.toContain('sk_desc_secret_999');
+
+            const all = flattenNodes(snap.components);
+            const singleSelect = all.find(n => n.type === 'select' && n.label === 'Uncontrolled Single');
+            const multiSelect = all.find(n => n.type === 'select' && n.label === 'Uncontrolled Multi');
+            const popconfirm = all.find(n => n.type === 'popconfirm');
+            const descriptions = all.find(n => n.type === 'descriptions');
+
+            expect(descriptions?.state).toEqual({ count: 2 });
+            if (!singleSelect || !multiSelect || !popconfirm || !descriptions) {
+                throw new Error('Expected Select, Popconfirm, and Descriptions components');
+            }
+            const descDetail = await bridge.query({ ref: descriptions.ref });
+            expect(descDetail.components[0]?.items).toBeUndefined();
+            expect(valueRenderCalls).toBe(renderCallsBeforeSnapshot);
+
+            // Uncontrolled single Select fires onChange when switching A -> B and on clear (React 16 unbatched path).
+            const singleRes = await bridge.act(singleSelect.ref, 'setValue', { value: 'b' });
+            expect(singleRes.ok).toBe(true);
+            expect(singleChanges).toEqual(['b']);
+
+            const clearRes = await bridge.act(singleSelect.ref, 'clear');
+            expect(clearRes.ok).toBe(true);
+            expect(singleChanges).toEqual(['b', undefined]);
+            expect(singleCleared).toBe(1);
+
+            // Uncontrolled multi Select fires onChange when adding option.
+            const multiRes = await bridge.act(multiSelect.ref, 'setValue', { value: ['a', 'b'] });
+            expect(multiRes.ok).toBe(true);
+            expect(multiChanges).toEqual([['a', 'b']]);
+
+            // Popconfirm ok/cancel delegate to custom okButtonProps/cancelButtonProps onClick when overridden.
+            const okRes = await bridge.act(popconfirm.ref, 'ok');
+            expect(okRes.ok).toBe(true);
+            expect(confirmCustomCalled).toBe(1);
+            expect(confirmDefaultCalled).toBe(0);
+
+            const cancelRes = await bridge.act(popconfirm.ref, 'cancel');
+            expect(cancelRes.ok).toBe(true);
+            expect(cancelCustomCalled).toBe(1);
+            expect(cancelDefaultCalled).toBe(0);
         } finally {
             bridge.dispose();
         }

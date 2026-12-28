@@ -33,7 +33,7 @@ import '@douyinfe/semi-foundation/select/select.scss';
 import type { Locale } from '../locale/interface';
 import type { Position, TooltipProps } from '../tooltip';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText, resolveAgentOption, toAgentSerializable } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, resolveAgentOption, toAgentSerializable } from '../_utils/agent';
 export type { OptionProps } from './option';
 export type { OptionGroupProps } from './optionGroup';
 export type { VirtualRowProps } from './virtualRow';
@@ -1642,11 +1642,12 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                                 this.adapter.notifyCreate(selected);
                             }
                             (this.foundation as any)._notifySelect(selected.value, selected);
+                            // Notify before updating uncontrolled state so React 16 unbatched setState does not erase the diff.
+                            (this.foundation as any)._notifyChange(nextSelections);
                             if (!('value' in this.props)) {
                                 this.adapter.updateSelection(nextSelections);
                                 this.foundation.updateOptionsActiveStatus(nextSelections);
                             }
-                            (this.foundation as any)._notifyChange(nextSelections);
                             if (this.state.isOpen) {
                                 this.foundation.close();
                             }
@@ -1677,12 +1678,13 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                                 (this.foundation as any)._notifySelect(nextOpt.value, nextOpt);
                             }
                         }
+                        // Notify before updating uncontrolled state so React 16 unbatched setState does not erase the diff.
+                        (this.foundation as any)._notifyChange(nextSelections);
                         if (!('value' in this.props)) {
                             this.adapter.updateSelection(nextSelections);
                             this.foundation.updateOverflowItemCount(nextSelections.size);
                             this.foundation.updateOptionsActiveStatus(nextSelections);
                         }
-                        (this.foundation as any)._notifyChange(nextSelections);
                     },
                 },
                 clear: {
@@ -1691,7 +1693,19 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                         if (this.props.disabled) {
                             throw new Error('Select is disabled.');
                         }
-                        this.foundation.handleClearClick({ stopPropagation: noop } as any);
+                        if (this.props.filter && this.props.searchPosition === strings.SEARCH_POSITION_TRIGGER) {
+                            this.foundation.clearInput(createSyntheticAgentEvent(this.triggerRef.current) as any);
+                        }
+                        const emptySelections = new Map();
+                        (this.foundation as any)._notifyChange(emptySelections);
+                        if (!('value' in this.props)) {
+                            this.adapter.updateSelection(emptySelections);
+                            this.foundation.updateOptionsActiveStatus(emptySelections);
+                        }
+                        this.adapter.notifyClear();
+                        if (this.state.isOpen) {
+                            this.adapter.rePositionDropdown();
+                        }
                     },
                 },
                 open: {

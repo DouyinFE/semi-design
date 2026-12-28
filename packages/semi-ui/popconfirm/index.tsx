@@ -313,7 +313,14 @@ export default class Popconfirm extends BaseComponent<PopconfirmProps, Popconfir
                                 if (this.isOkDisabled()) {
                                     throw new Error('Popconfirm confirm button is disabled or loading.');
                                 }
-                                return this.foundation.handleConfirm(createSyntheticAgentEvent(this.popCardRef.current));
+                                const customOnClick = this.props.okButtonProps?.onClick;
+                                const okTarget =
+                                    this.footerRef.current?.querySelector<HTMLElement>('[data-type="ok"]') ||
+                                    this.popCardRef.current;
+                                if (typeof customOnClick === 'function') {
+                                    return customOnClick(createSyntheticAgentEvent(okTarget));
+                                }
+                                return this.foundation.handleConfirm(createSyntheticAgentEvent(okTarget));
                             },
                         },
                     }
@@ -326,7 +333,14 @@ export default class Popconfirm extends BaseComponent<PopconfirmProps, Popconfir
                                 if (this.isCancelDisabled()) {
                                     throw new Error('Popconfirm cancel button is disabled or loading.');
                                 }
-                                return this.foundation.handleCancel(createSyntheticAgentEvent(this.popCardRef.current));
+                                const customOnClick = this.props.cancelButtonProps?.onClick;
+                                const cancelTarget =
+                                    this.footerRef.current?.querySelector<HTMLElement>('[data-type="cancel"]') ||
+                                    this.popCardRef.current;
+                                if (typeof customOnClick === 'function') {
+                                    return customOnClick(createSyntheticAgentEvent(cancelTarget));
+                                }
+                                return this.foundation.handleCancel(createSyntheticAgentEvent(cancelTarget));
                             },
                         },
                     }

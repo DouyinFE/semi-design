@@ -10,7 +10,6 @@ import Item from './item';
 import DescriptionsFoundation, { DescriptionsAdapter } from "@douyinfe/semi-foundation/descriptions/foundation";
 import BaseComponent from '../_base/baseComponent';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText } from '../_utils/agent';
 
 export type { DescriptionsItemProps } from './item';
 export type DescriptionsSize = 'small' | 'medium' | 'large';
@@ -150,16 +149,6 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
             const cols = (this.adapter.getColumns() || []).filter((item: any) => item && !item.hidden);
             return { count: cols.length };
         },
-        getItems: () =>
-            (this.adapter.getColumns() || [])
-                .filter((item: any) => item && !item.hidden)
-                .map((item: any) => {
-                    const rawVal = typeof item.value === 'function' ? item.value() : item.value;
-                    return {
-                        key: extractAgentText(item.key ?? item.itemKey),
-                        value: extractAgentText(rawVal),
-                    };
-                }),
     });
 }
 
