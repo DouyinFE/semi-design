@@ -1537,6 +1537,13 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                 opt => opt.value,
                 opt => extractAgentText(opt.label),
                 'Option'
+            ) ??
+            resolveAgentOption(
+                Array.from(this.state.selections.values()),
+                target,
+                opt => opt.value,
+                opt => extractAgentText(opt.label),
+                'Option'
             );
 
         return {
@@ -1557,12 +1564,13 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
             getState: () => ({
                 value: resolveSelectedValues(),
                 open: Boolean(this.state.isOpen),
+                ...(this.props.filter && this.state.inputValue ? { searchValue: this.state.inputValue } : {}),
                 ...(this.props.multiple ? { multiple: true } : {}),
                 ...(this.props.multiple && typeof this.props.max === 'number' ? { max: this.props.max } : {}),
             }),
             getItems: () =>
                 (this.state.options || [])
-                    .filter(opt => !opt._inputCreateOnly)
+                    .filter(opt => !opt._inputCreateOnly && opt._show !== false)
                     .map(opt => ({
                         value: toAgentSerializable(opt.value),
                         label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
@@ -1708,6 +1716,39 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                         }
                     },
                 },
+                ...(this.props.filter
+                    ? {
+                        search: {
+                            description: 'Search options by keyword (triggers filtering or remote onSearch)',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    query: {
+                                        type: 'string' as const,
+                                        description: 'Search keyword',
+                                    },
+                                },
+                                required: ['query'],
+                            },
+                            execute: (input: Record<string, unknown>) => {
+                                if (this.props.disabled) {
+                                    throw new Error('Select is disabled.');
+                                }
+                                if (!this.props.filter) {
+                                    throw new Error('Select search is not enabled.');
+                                }
+                                const query = String(input.query ?? input.value ?? '');
+                                if (!this.state.isOpen) {
+                                    this.foundation.open();
+                                }
+                                this.foundation.handleInputChange(
+                                    query,
+                                    createSyntheticAgentEvent(this.triggerRef.current) as any
+                                );
+                            },
+                        },
+                    }
+                    : {}),
                 open: {
                     description: 'Open the dropdown menu',
                     execute: () => {

@@ -941,7 +941,9 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                 ...(!this.props.needConfirm && !this.props.inputReadOnly
                     ? {
                         setValue: {
-                            description: 'Set date value using a formatted date string or ISO date string',
+                            description: /range/i.test(type)
+                                ? 'Set date range using two formatted dates separated by the range separator (e.g. "2026-01-01 ~ 2026-01-07")'
+                                : 'Set date value using a formatted date string or ISO date string',
                             inputSchema: {
                                 type: 'object' as const,
                                 properties: {
@@ -958,14 +960,18 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                                 }
                                 const raw = String(input.value ?? '').trim();
                                 if (!raw) {
+                                    if (this.props.showClear === false) {
+                                        throw new Error('DatePicker cannot be cleared when showClear is false.');
+                                    }
                                     this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
                                     return;
                                 }
+                                const isRange = /range/i.test(type);
                                 let normalizedInput = raw;
                                 let parsed = this.props.multiple
                                     ? this.foundation.parseMultipleInput(normalizedInput, ',', true)
                                     : this.foundation.parseInput(normalizedInput);
-                                if ((!parsed || parsed.length === 0) && !this.props.multiple && !/range/i.test(type)) {
+                                if ((!parsed || parsed.length === 0) && !this.props.multiple && !isRange) {
                                     if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(raw)) {
                                         const isoDate = new Date(raw);
                                         if (!Number.isNaN(isoDate.getTime())) {
@@ -978,7 +984,7 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                                         }
                                     }
                                 }
-                                if (!parsed || parsed.length === 0) {
+                                if (!parsed || parsed.length === 0 || (isRange && parsed.length !== 2)) {
                                     throw new Error(`Invalid date value: "${raw}".`);
                                 }
                                 if ((this.foundation as any)._someDateDisabled(parsed, parsed)) {
@@ -992,15 +998,22 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                         },
                     }
                     : {}),
-                clear: {
-                    description: 'Clear the selected date',
-                    execute: () => {
-                        if (this.props.disabled) {
-                            throw new Error('DatePicker is disabled.');
-                        }
-                        this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
-                    },
-                },
+                ...(this.props.showClear !== false
+                    ? {
+                        clear: {
+                            description: 'Clear the selected date',
+                            execute: () => {
+                                if (this.props.disabled) {
+                                    throw new Error('DatePicker is disabled.');
+                                }
+                                if (this.props.showClear === false) {
+                                    throw new Error('DatePicker cannot be cleared when showClear is false.');
+                                }
+                                this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
+                            },
+                        },
+                    }
+                    : {}),
                 open: {
                     description: 'Open the date picker panel',
                     execute: () => {

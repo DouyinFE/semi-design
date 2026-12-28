@@ -1641,15 +1641,19 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
             };
         },
         getState: () => {
-            const { multiple, checkRelation, keyMaps } = this.props;
+            const { multiple, checkRelation, keyMaps, autoMergeValue, leafOnly } = this.props;
             const { selectedKeys, checkedKeys, realCheckedKeys, keyEntities, isOpen } = this.state;
             const getEntityValue = (key: string) =>
                 keyEntities[key]?.data ? getValueOrKey(keyEntities[key].data, keyMaps) : key;
             if (multiple) {
-                const keys = Array.from(checkRelation === 'related' ? checkedKeys : realCheckedKeys);
+                const rawKeys = Array.from(checkRelation === 'related' ? checkedKeys : realCheckedKeys);
+                const valueKeys =
+                    checkRelation === 'related' && autoMergeValue
+                        ? normalizeKeyList(rawKeys, keyEntities, leafOnly, true)
+                        : rawKeys;
                 return {
-                    value: keys.map(k => toAgentSerializable(getEntityValue(k))),
-                    keys,
+                    value: valueKeys.map(k => toAgentSerializable(getEntityValue(k))),
+                    keys: rawKeys,
                     open: Boolean(isOpen),
                     multiple: true,
                 };

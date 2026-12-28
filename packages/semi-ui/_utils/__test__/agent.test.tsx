@@ -1572,4 +1572,156 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             bridge.dispose();
         }
     });
+
+    it('validates DatePicker range endpoints & showClear=false, aligns TreeSelect merged value, and supports Select remote search', async () => {
+        const rangeChanges: unknown[] = [];
+        const deptChanges: unknown[] = [];
+        const searchQueries: string[] = [];
+        const remoteSelected: unknown[] = [];
+
+        const directory = [
+            { value: 'u-alice', label: 'Alice Chen' },
+            { value: 'u-bob', label: 'Bob Wu' },
+        ];
+
+        function BusinessScenarioFixture() {
+            const [rangeVal, setRangeVal] = useState<any>(undefined);
+            const [deptVal, setDeptVal] = useState<string[]>([]);
+            const [remoteOptions, setRemoteOptions] = useState<Array<{ value: string; label: string }>>([]);
+            const [assignee, setAssignee] = useState<string[]>([]);
+
+            return (
+                <div>
+                    <DatePicker
+                        aria-label="Report Range"
+                        type="dateRange"
+                        value={rangeVal}
+                        onChange={(date, dateStr) => {
+                            rangeChanges.push(dateStr);
+                            setRangeVal(date);
+                        }}
+                    />
+                    <DatePicker
+                        aria-label="Locked Date"
+                        defaultValue="2026-01-01"
+                        showClear={false}
+                        inputReadOnly
+                    />
+                    <TreeSelect
+                        aria-label="Department Filter"
+                        multiple
+                        value={deptVal}
+                        onChange={val => {
+                            const next = Array.isArray(val) ? val.map(String) : [];
+                            deptChanges.push(next);
+                            setDeptVal(next);
+                        }}
+                        treeData={[
+                            {
+                                key: 'k-rd',
+                                value: 'dept-rd',
+                                label: 'R&D',
+                                children: [
+                                    { key: 'k-fe', value: 'dept-fe', label: 'Frontend' },
+                                    { key: 'k-be', value: 'dept-be', label: 'Backend' },
+                                ],
+                            },
+                        ]}
+                    />
+                    <Select
+                        aria-label="Remote Assignee"
+                        multiple
+                        filter
+                        remote
+                        optionList={remoteOptions}
+                        value={assignee}
+                        onSearch={query => {
+                            searchQueries.push(query);
+                            const q = query.trim().toLowerCase();
+                            setRemoteOptions(
+                                q ? directory.filter(item => item.label.toLowerCase().includes(q)) : []
+                            );
+                        }}
+                        onChange={val => {
+                            const next = Array.isArray(val) ? val.map(String) : [];
+                            remoteSelected.push(next);
+                            setAssignee(next);
+                        }}
+                    />
+                    <Select
+                        aria-label="Static Select"
+                        optionList={[{ value: 'open', label: 'Open' }]}
+                    />
+                </div>
+            );
+        }
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(<BusinessScenarioFixture />);
+            const initialSnap = await bridge.snapshot();
+            const all = flattenNodes(initialSnap.components);
+            const reportRange = all.find(n => n.type === 'date-picker' && n.label === 'Report Range');
+            const lockedDate = all.find(n => n.type === 'date-picker' && n.label === 'Locked Date');
+            const deptFilter = all.find(n => n.type === 'tree-select' && n.label === 'Department Filter');
+            const remoteSelect = all.find(n => n.type === 'select' && n.label === 'Remote Assignee');
+            const staticSelect = all.find(n => n.type === 'select' && n.label === 'Static Select');
+
+            if (!reportRange || !lockedDate || !deptFilter || !remoteSelect || !staticSelect) {
+                throw new Error('Expected DatePickers, TreeSelect, and Selects');
+            }
+
+            // 1a. DatePicker dateRange rejects a single date and accepts a full two-endpoint range.
+            await expect(
+                bridge.act(reportRange.ref, 'setValue', { value: '2026-01-01' })
+            ).rejects.toThrow(/Invalid date value/);
+            expect(rangeChanges).toEqual([]);
+
+            const validRangeRes = await bridge.act(reportRange.ref, 'setValue', {
+                value: '2026-01-01 ~ 2026-01-07',
+            });
+            expect(validRangeRes.ok).toBe(true);
+            expect(rangeChanges).toEqual([['2026-01-01', '2026-01-07']]);
+
+            // 1b. DatePicker with showClear=false omits clear action.
+            expect(lockedDate.actions).not.toContain('clear');
+            await expect(bridge.act(lockedDate.ref, 'clear')).rejects.toThrow();
+
+            // 2. TreeSelect default related + autoMergeValue keeps snapshot value aligned with onChange.
+            const toggleParentRes = await bridge.act(deptFilter.ref, 'toggle', { value: 'dept-rd' });
+            expect(toggleParentRes.ok).toBe(true);
+            expect(deptChanges).toEqual([['dept-rd']]);
+
+            const afterDeptSnap = await bridge.snapshot();
+            const deptAfter = flattenNodes(afterDeptSnap.components).find(
+                n => n.type === 'tree-select' && n.label === 'Department Filter'
+            );
+            expect(deptAfter?.state?.value).toEqual(['dept-rd']);
+            expect(deptAfter?.state?.keys).toEqual(expect.arrayContaining(['k-rd', 'k-fe', 'k-be']));
+
+            // 3. Select exposes search only when filter is enabled, and supports remote search + multi-selection.
+            expect(staticSelect.actions.some(a => a.startsWith('search'))).toBe(false);
+            expect(remoteSelect.actions.some(a => a.startsWith('search'))).toBe(true);
+
+            const searchAlice = await bridge.act(remoteSelect.ref, 'search', { query: 'Alice' });
+            expect(searchAlice.ok).toBe(true);
+            expect(searchQueries).toEqual(['Alice']);
+
+            const aliceItems = await bridge.query({ ref: remoteSelect.ref });
+            expect(aliceItems.components[0]?.items).toEqual([{ value: 'u-alice', label: 'Alice Chen' }]);
+
+            const pickAlice = await bridge.act(remoteSelect.ref, 'setValue', { value: ['Alice Chen'] });
+            expect(pickAlice.ok).toBe(true);
+            expect(remoteSelected).toEqual([['u-alice']]);
+
+            // Searching a second keyword replaces optionList; keeping previous selection still works.
+            const searchBob = await bridge.act(remoteSelect.ref, 'search', { query: 'Bob' });
+            expect(searchBob.ok).toBe(true);
+            const pickBoth = await bridge.act(remoteSelect.ref, 'setValue', { value: ['u-alice', 'Bob Wu'] });
+            expect(pickBoth.ok).toBe(true);
+            expect(remoteSelected).toEqual([['u-alice'], ['u-alice', 'u-bob']]);
+        } finally {
+            bridge.dispose();
+        }
+    });
 });
