@@ -11,7 +11,6 @@ import { isEmptyChildren } from '../_base/reactUtils';
 import Row from '../grid/row';
 import { cloneDeep, getDefaultPropsFromGlobalConfig } from '../_utils/index';
 import { AgentComponent } from '@ui-connect/core';
-import { toAgentSerializable } from '../_utils/agent';
 import Slot from './slot';
 import Section from './section';
 import Label from './label';
@@ -360,26 +359,42 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
                         getState: () => {
                             const liveState = this.foundation.getFormState(false);
                             const rawErrors = liveState?.errors || {};
-                            const activeErrors: Record<string, unknown> = {};
-                            for (const [k, v] of Object.entries(rawErrors)) {
+                            let errorCount = 0;
+                            for (const v of Object.values(rawErrors)) {
                                 if (v !== undefined && v !== null && v !== '') {
-                                    activeErrors[k] = toAgentSerializable(v);
+                                    errorCount += 1;
                                 }
                             }
                             return {
                                 fieldCount: Object.keys(liveState?.values || {}).length,
-                                errorCount: Object.keys(activeErrors).length,
-                                errors: activeErrors,
+                                errorCount,
                             };
                         },
                         actions: {
                             submit: {
                                 description: 'Submit the form',
-                                execute: () => {
+                                execute: async () => {
                                     if (this.props.disabled) {
                                         throw new Error('Form is disabled');
                                     }
-                                    this.formApi.submitForm();
+                                    let resolvedValues: Values;
+                                    try {
+                                        resolvedValues = await this.foundation.validate();
+                                    } catch (errors) {
+                                        const currentState = this.foundation.getFormState(true);
+                                        this.props.onSubmitFail(
+                                            cloneDeep(errors) as Record<keyof Values, ReactFieldError>,
+                                            currentState.values
+                                        );
+                                        const errorCount =
+                                            errors && typeof errors === 'object' ? Object.keys(errors).length : 0;
+                                        throw new Error(
+                                            errorCount > 0
+                                                ? `Form validation failed (${errorCount} field${errorCount > 1 ? 's' : ''} invalid).`
+                                                : 'Form validation failed.'
+                                        );
+                                    }
+                                    await this.props.onSubmit(cloneDeep(resolvedValues));
                                 },
                             },
                             reset: {

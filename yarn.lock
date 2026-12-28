@@ -6789,10 +6789,10 @@
     "@typescript-eslint/types" "4.33.0"
     eslint-visitor-keys "^2.0.0"
 
-"@ui-connect/core@^0.1.1":
-  version "0.1.1"
-  resolved "https://registry.npmjs.org/@ui-connect/core/-/core-0.1.1.tgz#5f335cadb61892780c20d77a8fac55bb66121561"
-  integrity sha512-7g+dYtZZKaAH4zwP5R7g8Q1M0Lxfg3wwr3nvlc9T22xxPc1wVNNH9zTY1KYcZ6ec0gHW767cSKrhiQXlrZdz1g==
+"@ui-connect/core@^0.1.2":
+  version "0.1.2"
+  resolved "https://registry.yarnpkg.com/@ui-connect/core/-/core-0.1.2.tgz#a13ca6cc3eb27096e0fa15ed90c9c1c4ed51bd7d"
+  integrity sha512-QYDsv7BiMeafkFpS1F4nuLV0ZIlncJkI5C9agMv2ojUzy/M3GGq0mtJnat26lpkH/9c4cg7FQofHkXhxV3hTsA==
 
 "@ungap/structured-clone@^1.0.0":
   version "1.2.0"

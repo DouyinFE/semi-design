@@ -1561,6 +1561,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                         value: resolveSelectedValues(),
                         open: Boolean(this.state.isOpen),
                         ...(this.props.multiple ? { multiple: true } : {}),
+                        ...(this.props.multiple && typeof this.props.max === 'number' ? { max: this.props.max } : {}),
                     }),
                     getItems: () =>
                         (this.state.options || [])
@@ -1600,23 +1601,37 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                                 const targets = this.props.multiple
                                     ? (Array.isArray(input.value) ? input.value : [input.value])
                                     : [input.value];
+                                const maxLimit = this.props.multiple && typeof this.props.max === 'number'
+                                    ? this.props.max
+                                    : undefined;
                                 const nextSelections = new Map<any, any>();
                                 for (const target of targets) {
                                     if (target === null || target === undefined) {
                                         continue;
                                     }
                                     const matched = findOptionByInput(target);
+                                    let candidate: any;
                                     if (matched) {
                                         if (matched.disabled) {
                                             throw new Error(`Option "${String(target)}" is disabled.`);
                                         }
-                                        nextSelections.set(matched.label, { ...matched });
+                                        candidate = { ...matched };
                                     } else if (this.props.allowCreate) {
-                                        const created = { value: target, label: String(target), _inputCreateOnly: true };
-                                        nextSelections.set(created.label, created);
+                                        candidate = { value: target, label: String(target), _inputCreateOnly: true };
                                     } else {
                                         throw new Error(`Option "${String(target)}" not found.`);
                                     }
+                                    if (
+                                        maxLimit !== undefined &&
+                                        !nextSelections.has(candidate.label) &&
+                                        nextSelections.size >= maxLimit
+                                    ) {
+                                        const exceedOption = { ...candidate };
+                                        delete exceedOption._scrollIndex;
+                                        this.adapter.notifyMaxLimit(exceedOption);
+                                        throw new Error(`Cannot select more than ${maxLimit} option(s).`);
+                                    }
+                                    nextSelections.set(candidate.label, candidate);
                                 }
                                 // Notify synchronously instead of relying on popoverClose animation callback.
                                 if (!('value' in this.props)) {

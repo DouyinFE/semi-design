@@ -113,9 +113,9 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             );
         }
 
-        render(<ControlledDemo />);
         const bridge = createBridgeHelpers();
         try {
+            render(<ControlledDemo />);
             const snap = await bridge.snapshot();
             const all = flattenNodes(snap.components);
             const nameInput = all.find(node => node.type === 'input' && node.label === 'Member Name');
@@ -150,18 +150,18 @@ describe('Semi UI @ui-connect/core agent contract', () => {
     });
 
     it('derives Form labels and validation errors via standard W3C ARIA attributes', async () => {
-        render(
-            <Form aria-label="Profile Form">
-                <Form.Input
-                    field="email"
-                    label="Work Email"
-                    rules={[{ required: true, message: 'Work email is required' }]}
-                />
-                <Form.Rating field="score" label="Satisfaction" initValue={3} />
-            </Form>
-        );
         const bridge = createBridgeHelpers();
         try {
+            render(
+                <Form aria-label="Profile Form">
+                    <Form.Input
+                        field="email"
+                        label="Work Email"
+                        rules={[{ required: true, message: 'Work email is required' }]}
+                    />
+                    <Form.Rating field="score" label="Satisfaction" initValue={3} />
+                </Form>
+            );
             const snap1 = await bridge.snapshot();
             const all1 = flattenNodes(snap1.components);
             const form = all1.find(node => node.type === 'form');
@@ -173,10 +173,7 @@ describe('Semi UI @ui-connect/core agent contract', () => {
                 throw new Error('Expected Form to be registered');
             }
 
-            await bridge.act(form.ref, 'submit');
-            await act(async () => {
-                await new Promise(resolve => setTimeout(resolve, 30));
-            });
+            await expect(bridge.act(form.ref, 'submit')).rejects.toThrow(/validation failed/i);
 
             const snap2 = await bridge.snapshot();
             const emailInput = flattenNodes(snap2.components).find(
@@ -190,27 +187,27 @@ describe('Semi UI @ui-connect/core agent contract', () => {
     });
 
     it('derives Table column headers and row context for inline controls', async () => {
-        render(
-            <Table
-                pagination={false}
-                columns={[
-                    { title: 'Channel', dataIndex: 'name' },
-                    {
-                        title: 'Status',
-                        dataIndex: 'enabled',
-                        render: (value: boolean) => <Switch checked={value} />,
-                    },
-                    {
-                        title: 'Weight',
-                        dataIndex: 'weight',
-                        render: (value: number) => <InputNumber value={value} />,
-                    },
-                ]}
-                dataSource={[{ key: '1', name: 'OpenAI', enabled: true, weight: 10 }]}
-            />
-        );
         const bridge = createBridgeHelpers();
         try {
+            render(
+                <Table
+                    pagination={false}
+                    columns={[
+                        { title: 'Channel', dataIndex: 'name' },
+                        {
+                            title: 'Status',
+                            dataIndex: 'enabled',
+                            render: (value: boolean) => <Switch checked={value} />,
+                        },
+                        {
+                            title: 'Weight',
+                            dataIndex: 'weight',
+                            render: (value: number) => <InputNumber value={value} />,
+                        },
+                    ]}
+                    dataSource={[{ key: '1', name: 'OpenAI', enabled: true, weight: 10 }]}
+                />
+            );
             const snap = await bridge.snapshot();
             const all = flattenNodes(snap.components);
             const rowSwitch = all.find(node => node.type === 'switch');
@@ -227,16 +224,16 @@ describe('Semi UI @ui-connect/core agent contract', () => {
 
     it('handles Portal overlays for Modal masking and Dropdown item selection', async () => {
         let picked = '';
-        const { rerender } = render(
-            <div>
-                <Button>Background Action</Button>
-                <Modal visible title="Confirm Delete" okType="danger" motion={false}>
-                    <div>Delete this record?</div>
-                </Modal>
-            </div>
-        );
         const bridge = createBridgeHelpers();
         try {
+            const { rerender } = render(
+                <div>
+                    <Button>Background Action</Button>
+                    <Modal visible title="Confirm Delete" okType="danger" motion={false}>
+                        <div>Delete this record?</div>
+                    </Modal>
+                </div>
+            );
             const modalSnap = await bridge.snapshot();
             const modalNodes = flattenNodes(modalSnap.components);
             const modal = modalNodes.find(node => node.type === 'modal');
@@ -289,22 +286,22 @@ describe('Semi UI @ui-connect/core agent contract', () => {
         const inputRef = React.createRef<HTMLInputElement>();
         let clicked = false;
 
-        render(
-            <div>
-                <Tooltip content="Save tip">
-                    <Button ref={buttonRef} onClick={() => { clicked = true; }}>
-                        Save
-                    </Button>
-                </Tooltip>
-                <Input ref={inputRef} aria-label="Alias" defaultValue="semi" />
-            </div>
-        );
-
-        expect(buttonRef.current).toBeTruthy();
-        expect(inputRef.current).toBeInstanceOf(HTMLInputElement);
-
         const bridge = createBridgeHelpers();
         try {
+            render(
+                <div>
+                    <Tooltip content="Save tip">
+                        <Button ref={buttonRef} onClick={() => { clicked = true; }}>
+                            Save
+                        </Button>
+                    </Tooltip>
+                    <Input ref={inputRef} aria-label="Alias" defaultValue="semi" />
+                </div>
+            );
+
+            expect(buttonRef.current).toBeTruthy();
+            expect(inputRef.current).toBeInstanceOf(HTMLInputElement);
+
             const snap = await bridge.snapshot();
             const saveBtn = flattenNodes(snap.components).find(
                 node => node.type === 'button' && node.label === 'Save'
@@ -322,28 +319,28 @@ describe('Semi UI @ui-connect/core agent contract', () => {
     });
 
     it('redacts password inputs and honors ancestor or direct data-agent-secret on normal Inputs', async () => {
-        const { container } = render(
-            <div>
-                <Input aria-label="Password Mode" mode="password" defaultValue="pw123" />
-                <Input aria-label="Password Type" type="password" defaultValue="pw456" />
-                <div data-agent-secret="true">
-                    <Input aria-label="API Key" defaultValue="sk_live_abc" />
-                </div>
-                <Input aria-label="Access Token" data-agent-secret="true" prefix="sk_" defaultValue="tok_xyz" />
-                <Input aria-label="Nullable Secret" data-agent-secret={null as unknown as string} defaultValue="visible-null" />
-                <Input aria-label="False Secret" data-agent-secret="false" defaultValue="visible-false" />
-                <Input aria-label="Display Name" defaultValue="Alice" />
-            </div>
-        );
-
-        const accessTokenWrapper = container.querySelector('input[aria-label="Access Token"]')?.closest('.semi-input-wrapper');
-        expect(accessTokenWrapper?.hasAttribute('data-agent-secret')).toBe(true);
-        const falseSecretInput = container.querySelector('input[aria-label="False Secret"]');
-        expect(falseSecretInput?.hasAttribute('data-agent-secret')).toBe(false);
-        expect(falseSecretInput?.closest('.semi-input-wrapper')?.hasAttribute('data-agent-secret')).toBe(false);
-
         const bridge = createBridgeHelpers();
         try {
+            const { container } = render(
+                <div>
+                    <Input aria-label="Password Mode" mode="password" defaultValue="pw123" />
+                    <Input aria-label="Password Type" type="password" defaultValue="pw456" />
+                    <div data-agent-secret="true">
+                        <Input aria-label="API Key" defaultValue="sk_live_abc" />
+                    </div>
+                    <Input aria-label="Access Token" data-agent-secret="true" prefix="sk_" defaultValue="tok_xyz" />
+                    <Input aria-label="Nullable Secret" data-agent-secret={null as unknown as string} defaultValue="visible-null" />
+                    <Input aria-label="False Secret" data-agent-secret="false" defaultValue="visible-false" />
+                    <Input aria-label="Display Name" defaultValue="Alice" />
+                </div>
+            );
+
+            const accessTokenWrapper = container.querySelector('input[aria-label="Access Token"]')?.closest('.semi-input-wrapper');
+            expect(accessTokenWrapper?.hasAttribute('data-agent-secret')).toBe(true);
+            const falseSecretInput = container.querySelector('input[aria-label="False Secret"]');
+            expect(falseSecretInput?.hasAttribute('data-agent-secret')).toBe(false);
+            expect(falseSecretInput?.closest('.semi-input-wrapper')?.hasAttribute('data-agent-secret')).toBe(false);
+
             const snap = await bridge.snapshot();
             const all = flattenNodes(snap.components);
             const byLabel = (label: string) => all.find(node => node.type === 'input' && node.label === label);
@@ -361,47 +358,47 @@ describe('Semi UI @ui-connect/core agent contract', () => {
     });
 
     it('keeps Table and List counts without exposing raw dataSource records or hidden fields', async () => {
-        render(
-            <div>
-                <Table
-                    pagination={false}
-                    columns={[
-                        { title: 'Customer', dataIndex: 'name' },
-                        {
-                            title: 'Phone',
-                            dataIndex: 'phone',
-                            render: () => '138****5678',
-                        },
-                    ]}
-                    dataSource={[
-                        {
-                            key: '1',
-                            name: 'Alice',
-                            phone: '13812345678',
-                            internalRiskScore: 'HIGH_SECRET_99',
-                        },
-                    ]}
-                />
-                <List
-                    header="Recent Orders"
-                    dataSource={[
-                        {
-                            id: 'ord-1',
-                            title: 'Order #1',
-                            secretNote: 'DO_NOT_EXPOSE_LIST_FIELD',
-                        },
-                    ]}
-                    renderItem={item => <List.Item main={item.title} />}
-                />
-                <List header="Static Items">
-                    <List.Item main="Alpha" />
-                    <List.Item main="Beta" />
-                </List>
-            </div>
-        );
-
         const bridge = createBridgeHelpers();
         try {
+            render(
+                <div>
+                    <Table
+                        pagination={false}
+                        columns={[
+                            { title: 'Customer', dataIndex: 'name' },
+                            {
+                                title: 'Phone',
+                                dataIndex: 'phone',
+                                render: () => '138****5678',
+                            },
+                        ]}
+                        dataSource={[
+                            {
+                                key: '1',
+                                name: 'Alice',
+                                phone: '13812345678',
+                                internalRiskScore: 'HIGH_SECRET_99',
+                            },
+                        ]}
+                    />
+                    <List
+                        header="Recent Orders"
+                        dataSource={[
+                            {
+                                id: 'ord-1',
+                                title: 'Order #1',
+                                secretNote: 'DO_NOT_EXPOSE_LIST_FIELD',
+                            },
+                        ]}
+                        renderItem={item => <List.Item main={item.title} />}
+                    />
+                    <List header="Static Items">
+                        <List.Item main="Alpha" />
+                        <List.Item main="Beta" />
+                    </List>
+                </div>
+            );
+
             const snap = await bridge.snapshot();
             const serializedSnap = JSON.stringify(snap);
             expect(serializedSnap).not.toContain('13812345678');
@@ -438,51 +435,6 @@ describe('Semi UI @ui-connect/core agent contract', () => {
         const confirmMessages: string[] = [];
         let allowConfirm = false;
 
-        render(
-            <div>
-                <Dropdown
-                    visible
-                    trigger="custom"
-                    motion={false}
-                    render={
-                        <Dropdown.Menu>
-                            <Dropdown.Item
-                                type="danger"
-                                onClick={() => { triggered.push('clear-draft'); }}
-                            >
-                                Clear Draft
-                            </Dropdown.Item>
-                            <Dropdown.Item
-                                type="danger"
-                                data-agent-confirm="Confirm deleting this order?"
-                                onClick={() => { triggered.push('delete-order'); }}
-                            >
-                                Delete Order
-                            </Dropdown.Item>
-                        </Dropdown.Menu>
-                    }
-                >
-                    <Button>Row Actions</Button>
-                </Dropdown>
-                <Dropdown
-                    visible
-                    trigger="custom"
-                    motion={false}
-                    menu={[
-                        {
-                            node: 'item',
-                            name: 'Purge Cache',
-                            active: true,
-                            'data-agent-confirm': 'Confirm purging cache?',
-                            onClick: () => { triggered.push('purge-cache'); },
-                        },
-                    ]}
-                >
-                    <Button>System Actions</Button>
-                </Dropdown>
-            </div>
-        );
-
         const bridge = createBridgeHelpers({
             confirm: ({ message }) => {
                 confirmMessages.push(message);
@@ -490,6 +442,51 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             },
         });
         try {
+            render(
+                <div>
+                    <Dropdown
+                        visible
+                        trigger="custom"
+                        motion={false}
+                        render={
+                            <Dropdown.Menu>
+                                <Dropdown.Item
+                                    type="danger"
+                                    onClick={() => { triggered.push('clear-draft'); }}
+                                >
+                                    Clear Draft
+                                </Dropdown.Item>
+                                <Dropdown.Item
+                                    type="danger"
+                                    data-agent-confirm="Confirm deleting this order?"
+                                    onClick={() => { triggered.push('delete-order'); }}
+                                >
+                                    Delete Order
+                                </Dropdown.Item>
+                            </Dropdown.Menu>
+                        }
+                    >
+                        <Button>Row Actions</Button>
+                    </Dropdown>
+                    <Dropdown
+                        visible
+                        trigger="custom"
+                        motion={false}
+                        menu={[
+                            {
+                                node: 'item',
+                                name: 'Purge Cache',
+                                active: true,
+                                'data-agent-confirm': 'Confirm purging cache?',
+                                onClick: () => { triggered.push('purge-cache'); },
+                            },
+                        ]}
+                    >
+                        <Button>System Actions</Button>
+                    </Dropdown>
+                </div>
+            );
+
             const snap = await bridge.snapshot();
             const all = flattenNodes(snap.components);
             const clearDraft = all.find(node => node.type === 'menu-item' && node.label === 'Clear Draft');
@@ -535,41 +532,41 @@ describe('Semi UI @ui-connect/core agent contract', () => {
 
     it('keeps nested Dropdown submenu items unmasked and clickable inside an open Modal', async () => {
         let nestedPicked = false;
-        render(
-            <Modal visible title="Settings Modal" motion={false}>
-                <Dropdown
-                    visible
-                    trigger="custom"
-                    motion={false}
-                    render={
-                        <Dropdown.Menu>
-                            <Dropdown
-                                visible
-                                trigger="custom"
-                                motion={false}
-                                position="rightTop"
-                                render={
-                                    <Dropdown.Menu>
-                                        <Dropdown.Item
-                                            onClick={() => { nestedPicked = true; }}
-                                        >
-                                            Deep Action
-                                        </Dropdown.Item>
-                                    </Dropdown.Menu>
-                                }
-                            >
-                                <Dropdown.Item>More Submenu</Dropdown.Item>
-                            </Dropdown>
-                        </Dropdown.Menu>
-                    }
-                >
-                    <Button>Open Nested</Button>
-                </Dropdown>
-            </Modal>
-        );
-
         const bridge = createBridgeHelpers();
         try {
+            render(
+                <Modal visible title="Settings Modal" motion={false}>
+                    <Dropdown
+                        visible
+                        trigger="custom"
+                        motion={false}
+                        render={
+                            <Dropdown.Menu>
+                                <Dropdown
+                                    visible
+                                    trigger="custom"
+                                    motion={false}
+                                    position="rightTop"
+                                    render={
+                                        <Dropdown.Menu>
+                                            <Dropdown.Item
+                                                onClick={() => { nestedPicked = true; }}
+                                            >
+                                                Deep Action
+                                            </Dropdown.Item>
+                                        </Dropdown.Menu>
+                                    }
+                                >
+                                    <Dropdown.Item>More Submenu</Dropdown.Item>
+                                </Dropdown>
+                            </Dropdown.Menu>
+                        }
+                    >
+                        <Button>Open Nested</Button>
+                    </Dropdown>
+                </Modal>
+            );
+
             const snap = await bridge.snapshot();
             const deepItem = flattenNodes(snap.components).find(
                 node => node.type === 'menu-item' && node.label === 'Deep Action'
@@ -593,19 +590,6 @@ describe('Semi UI @ui-connect/core agent contract', () => {
         let confirmPrompts = 0;
         let resolvePendingConfirm: ((approved: boolean) => void) | undefined;
 
-        const { rerender } = render(
-            <Popconfirm
-                visible
-                trigger="custom"
-                motion={false}
-                title="Delete cluster?"
-                okButtonProps={{ disabled: true }}
-                onConfirm={() => { confirmed += 1; }}
-            >
-                <Button>Delete Cluster</Button>
-            </Popconfirm>
-        );
-
         const bridge = createBridgeHelpers({
             confirm: () => {
                 confirmPrompts += 1;
@@ -615,6 +599,19 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             },
         });
         try {
+            const { rerender } = render(
+                <Popconfirm
+                    visible
+                    trigger="custom"
+                    motion={false}
+                    title="Delete cluster?"
+                    okButtonProps={{ disabled: true }}
+                    onConfirm={() => { confirmed += 1; }}
+                >
+                    <Button>Delete Cluster</Button>
+                </Popconfirm>
+            );
+
             const disabledSnap = await bridge.snapshot();
             const disabledPop = flattenNodes(disabledSnap.components).find(node => node.type === 'popconfirm');
             expect(disabledPop).toBeDefined();
@@ -697,6 +694,115 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             });
             expect(okRes?.ok).toBe(true);
             expect(confirmed).toBe(1);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('awaits async Form validation on submit and does not leak secret field errors on parent Form state', async () => {
+        let shouldPass = false;
+        const submitted: Array<Record<string, unknown>> = [];
+        const failed: Array<Record<string, unknown>> = [];
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <Form
+                    aria-label="Secret Key Form"
+                    onSubmit={values => { submitted.push(values as Record<string, unknown>); }}
+                    onSubmitFail={errors => { failed.push(errors as Record<string, unknown>); }}
+                >
+                    <Form.Input
+                        field="apiKey"
+                        label="API Key"
+                        data-agent-secret="true"
+                        initValue="sk_live_999"
+                        validate={async (val: string) => {
+                            await new Promise(resolve => setTimeout(resolve, 20));
+                            return shouldPass ? '' : `Key ${val} is rejected`;
+                        }}
+                    />
+                </Form>
+            );
+
+            const snap1 = await bridge.snapshot();
+            const form = flattenNodes(snap1.components).find(node => node.type === 'form');
+            expect(form).toBeDefined();
+            if (!form) {
+                throw new Error('Expected Form to be registered');
+            }
+
+            // Async validation failure must reject ui_act and trigger onSubmitFail without calling onSubmit.
+            await expect(bridge.act(form.ref, 'submit')).rejects.toThrow(/validation failed/i);
+            expect(submitted).toHaveLength(0);
+            expect(failed).toHaveLength(1);
+
+            const snapAfterFail = await bridge.snapshot();
+            expect(JSON.stringify(snapAfterFail)).not.toContain('sk_live_999');
+            const allAfterFail = flattenNodes(snapAfterFail.components);
+            const formAfterFail = allAfterFail.find(node => node.type === 'form');
+            const secretInput = allAfterFail.find(node => node.type === 'input' && node.label === 'API Key');
+            expect(formAfterFail?.state).toEqual({ fieldCount: 1, errorCount: 1 });
+            expect(formAfterFail?.state?.errors).toBeUndefined();
+            expect(secretInput?.errors).toEqual(['[redacted]']);
+
+            // Once async validation passes, submit resolves with ok: true and triggers onSubmit.
+            shouldPass = true;
+            const okRes = await bridge.act(form.ref, 'submit');
+            expect(okRes.ok).toBe(true);
+            expect(submitted).toEqual([{ apiKey: 'sk_live_999' }]);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('enforces max and triggers onExceed for multiple Select without passing exceeding values to onChange', async () => {
+        const changes: unknown[] = [];
+        const exceeded: Array<Record<string, unknown>> = [];
+
+        function ControlledMaxSelect() {
+            const [selected, setSelected] = useState<string[]>([]);
+            return (
+                <Select
+                    aria-label="Primary Tag"
+                    multiple
+                    max={1}
+                    value={selected}
+                    onChange={val => {
+                        changes.push(val);
+                        setSelected(Array.isArray(val) ? val.map(String) : []);
+                    }}
+                    onExceed={opt => { exceeded.push(opt as Record<string, unknown>); }}
+                    optionList={[
+                        { value: 'a', label: 'Alpha' },
+                        { value: 'b', label: 'Beta' },
+                    ]}
+                />
+            );
+        }
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(<ControlledMaxSelect />);
+            const snap = await bridge.snapshot();
+            const select = flattenNodes(snap.components).find(
+                node => node.type === 'select' && node.label === 'Primary Tag'
+            );
+            expect(select?.state).toMatchObject({ multiple: true, max: 1 });
+            if (!select) {
+                throw new Error('Expected Select to be registered');
+            }
+
+            await expect(bridge.act(select.ref, 'setValue', { value: ['a', 'b'] })).rejects.toThrow(
+                /Cannot select more than 1/
+            );
+            expect(changes).toEqual([]);
+            expect(exceeded).toHaveLength(1);
+            expect(exceeded[0]).toMatchObject({ value: 'b', label: 'Beta' });
+
+            const okRes = await bridge.act(select.ref, 'setValue', { value: ['a'] });
+            expect(okRes.ok).toBe(true);
+            expect(changes).toEqual([['a']]);
         } finally {
             bridge.dispose();
         }
