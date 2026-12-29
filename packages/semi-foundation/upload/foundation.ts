@@ -867,8 +867,9 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
                 return;
             }
 
-            const newFileList = fileList.slice();
-            const index = this._getFileIndex(file, fileList);
+            // The list may have changed while beforeRemove was pending, so read it again here
+            const newFileList = this.getLatestFileList().slice();
+            const index = this._getFileIndex(file, newFileList);
             if (index < 0) {
                 return;
             }
