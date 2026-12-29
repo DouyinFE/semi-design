@@ -101,6 +101,7 @@ export default class Tooltip<P = Record<string, any>, S = Record<string, any>> e
     destroy() {
         this._mounted = false;
         this._pendingShow = false;
+        this.clearDelayTimer();
         this.unBindEvent();
     }
 
@@ -112,11 +113,11 @@ export default class Tooltip<P = Record<string, any>, S = Record<string, any>> e
         this._bindResizeEvent();
     }
 
+    // Also runs when the leave motion ends, so it must not cancel a delayed show requested during that motion
     unBindEvent() {
         this._adapter.unregisterClickOutsideHandler();
         this.unBindResizeEvent();
         this.unBindScrollEvent();
-        clearTimeout(this._timer);
     }
 
     _bindTriggerEvent(triggerEventSet: Record<string, any>) {
