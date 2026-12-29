@@ -20,7 +20,7 @@ import {
 import { cssClasses, strings } from '@douyinfe/semi-foundation/tree/constants';
 import BaseComponent from '../_base/baseComponent';
 import { isEmpty, isEqual, get, isFunction, pick, isUndefined } from 'lodash';
-import { cloneDeep } from './treeUtil';
+import { cloneDeep, refreshFlattenNodes } from './treeUtil';
 import Input from '../input/index';
 import { FixedSizeList as VirtualList } from 'react-window';
 import AutoSizer from './autoSizer';
@@ -401,6 +401,9 @@ class Tree extends BaseComponent<TreeProps, TreeState> {
                     keyMaps
                 );
                 newState.flattenNodes = flattenNodes;
+                if (treeDataRefUpdated && !dataStructureUpdated && prevState.motionType === 'hide' && prevState.motionKeys.size && prevState.cachedFlattenNodes) {
+                    newState.cachedFlattenNodes = refreshFlattenNodes(prevState.cachedFlattenNodes, treeData, keyEntities, keyMaps);
+                }
             }
         } else {
             let filteredState;

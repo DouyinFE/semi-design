@@ -1,5 +1,4 @@
 import React, { PureComponent } from 'react';
-import { isEqual } from 'lodash';
 import TreeContext from './treeContext';
 import { FlattenNode, NodeListProps, NodeListState, TransitionNodes } from './interface';
 import NodeCollapsible from './nodeCollapsible';
@@ -20,11 +19,25 @@ export default class NodeList extends PureComponent<NodeListProps, NodeListState
 
     static getDerivedStateFromProps(props: NodeListProps, prevState: NodeListState) {
         const { flattenNodes = [], motionKeys, motionType, flattenList = [] } = props;
-        const hasChanged = !isEqual(prevState.cachedMotionKeys, motionKeys) ||
-        !isEqual(prevState.cachedData.map(i => i.key), flattenNodes.map(i => i.key));
+        // Every expand/collapse creates a new Set, so a new reference means a new motion
+        const motionTriggered = prevState.cachedMotionKeys !== motionKeys || prevState.cachedMotionType !== motionType;
+        // Compare references: same-key label/icon/disabled updates produce new flatten nodes, and
+        // rebuilding with the same keys keeps NodeCollapsible mounted, so the motion is not interrupted
+        const dataChanged = prevState.cachedData !== flattenNodes || prevState.cachedFlattenList !== props.flattenList;
         const motionArr = [...motionKeys];
-        if (!hasChanged || !motionArr.length) {
+        if (!motionTriggered && !dataChanged) {
             return null;
+        }
+        // motionKeys stays in the parent state after the motion ends, so a data update alone must not replay it
+        const isMotionEnded = !motionTriggered && !prevState.transitionNodes.length;
+        if (!motionArr.length || isMotionEnded) {
+            return {
+                transitionNodes: [],
+                cachedData: flattenNodes,
+                cachedFlattenList: props.flattenList,
+                cachedMotionKeys: motionKeys,
+                cachedMotionType: motionType
+            };
         }
         const transitionNodes: TransitionNodes<FlattenNode> = [];
         const transitionRange: FlattenNode[] = [];
@@ -46,6 +59,7 @@ export default class NodeList extends PureComponent<NodeListProps, NodeListState
         newState = {
             transitionNodes,
             cachedData: flattenNodes,
+            cachedFlattenList: props.flattenList,
             cachedMotionKeys: motionKeys,
             cachedMotionType: motionType
         };
