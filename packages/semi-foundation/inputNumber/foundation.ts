@@ -257,7 +257,7 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
     handleInputKeyDown(event: any) {
         const code = event.keyCode;
 
-        if (code === keyCode.UP || code === keyCode.DOWN) {
+        if ((code === keyCode.UP || code === keyCode.DOWN) && !this._isReadonly()) {
             this._adapter.setClickUpOrDown(true);
             this._adapter.recordCursorPosition();
             const formattedVal = code === keyCode.UP ? this.add(null, event) : this.minus(null, event);
@@ -369,9 +369,14 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
         this._adapter.unregisterGlobalEvent('mouseup');
     }
 
+    _isReadonly() {
+        // Input also accepts the native readOnly spelling
+        const { readonly, readOnly } = this.getProps();
+        return Boolean(readonly || readOnly);
+    }
+
     handleUpClick(event: any) {
-        const { readonly } = this.getProps();
-        if (!this._isMouseButtonLeft(event) || readonly) {
+        if (!this._isMouseButtonLeft(event) || this._isReadonly()) {
             return;
         }
         this._adapter.setClickUpOrDown(true);
@@ -391,8 +396,7 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
     }
 
     handleDownClick(event: any) {
-        const { readonly } = this.getProps();
-        if (!this._isMouseButtonLeft(event) || readonly) {
+        if (!this._isMouseButtonLeft(event) || this._isReadonly()) {
             return;
         }
         this._adapter.setClickUpOrDown(true);
