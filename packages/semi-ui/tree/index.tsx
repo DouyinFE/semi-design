@@ -20,7 +20,7 @@ import {
 import { cssClasses, strings } from '@douyinfe/semi-foundation/tree/constants';
 import BaseComponent from '../_base/baseComponent';
 import { isEmpty, isEqual, get, isFunction, pick, isUndefined } from 'lodash';
-import { cloneDeep } from './treeUtil';
+import { cloneDeep, refreshFlattenNodes } from './treeUtil';
 import Input from '../input/index';
 import { FixedSizeList as VirtualList } from 'react-window';
 import AutoSizer from './autoSizer';
@@ -405,11 +405,8 @@ class Tree extends BaseComponent<TreeProps, TreeState> {
                     keyMaps
                 );
                 newState.flattenNodes = flattenNodes;
-                // The hide motion renders from this snapshot, so refresh it with the new data while keeping its node set
                 if (treeDataRefUpdated && !dataStructureUpdated && prevState.motionType === 'hide' && prevState.motionKeys.size && prevState.cachedFlattenNodes) {
-                    const snapshotKeys = new Set(prevState.cachedFlattenNodes.map(node => node.key));
-                    newState.cachedFlattenNodes = flattenTreeData(treeData, new Set(Object.keys(keyEntities)), keyMaps)
-                        .filter(node => snapshotKeys.has(node.key));
+                    newState.cachedFlattenNodes = refreshFlattenNodes(prevState.cachedFlattenNodes, treeData, keyEntities, keyMaps);
                 }
             }
         } else {

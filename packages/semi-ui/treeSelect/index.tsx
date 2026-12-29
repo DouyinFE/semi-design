@@ -41,7 +41,7 @@ import AutoSizer from '../tree/autoSizer';
 import TreeContext from '../tree/treeContext';
 import TreeNode from '../tree/treeNode';
 import NodeList from '../tree/nodeList';
-import { cloneDeep } from '../tree/treeUtil';
+import { cloneDeep, refreshFlattenNodes } from '../tree/treeUtil';
 import LocaleConsumer from '../locale/localeConsumer';
 import { Locale } from '../locale/interface';
 import Trigger from '../trigger';
@@ -478,6 +478,10 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                     keyMaps
                 );
                 newState.flattenNodes = flattenNodes;
+                const { size: motionSize } = newState.motionKeys || prevState.motionKeys;
+                if (treeData && prevState.motionType === 'hide' && motionSize && prevState.cachedFlattenNodes) {
+                    newState.cachedFlattenNodes = refreshFlattenNodes(prevState.cachedFlattenNodes, treeData, keyEntities, keyMaps);
+                }
             }
         } else {
             let filteredState;
