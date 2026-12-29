@@ -1,5 +1,3 @@
-import { pullAll as setPullAll } from './set';
-
 /**
  * arrayA remove arrayB
  * @param {array} arrayA
@@ -14,10 +12,8 @@ import { pullAll as setPullAll } from './set';
  */
 export function pullAll(arrayA: any[], arrayB: any[]) {
     if (arrayA !== null && arrayA.length && arrayB !== null && arrayB.length) {
-        const setA = new Set(arrayA);
         const setB = new Set(arrayB);
-        const resultSet = setPullAll(setA, setB);
-        return Array.from(resultSet);
+        return arrayA.filter(item => !setB.has(item));
     }
     return arrayA;
 }

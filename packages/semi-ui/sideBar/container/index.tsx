@@ -51,6 +51,7 @@ class Container extends BaseComponent<ContainerReactProps, ContainerState> {
             displayNone: !props.visible,
         };
         this.foundation = new ContainerFoundation(this.adapter);
+        this.foundation.init();
     }
 
     get adapter(): ContainerAdapter {
@@ -72,9 +73,11 @@ class Container extends BaseComponent<ContainerReactProps, ContainerState> {
                     window.removeEventListener('keydown', this.handleKeyDown);
                 }
             },
-            toggleDisplayNone: (displayNone: boolean) => {
+            toggleDisplayNone: (displayNone: boolean, callback?: () => void) => {
                 if (displayNone !== this.state.displayNone) {
-                    this.setState({ displayNone: displayNone });
+                    this.setState({ displayNone: displayNone }, callback);
+                } else {
+                    callback?.();
                 }
             },
         };

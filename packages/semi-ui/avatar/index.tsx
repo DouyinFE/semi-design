@@ -88,6 +88,8 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
 
     foundation!: AvatarFoundation;
     avatarRef: React.RefObject<HTMLElement | null>;
+    private imageVersion = 0;
+    private errorHandledForVersion = -1;
 
     constructor(props: AvatarProps) {
         super(props);
@@ -140,28 +142,61 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
     componentDidMount() {
         this.foundation = new AvatarFoundation<AvatarProps, AvatarState>(this.adapter);
         this.foundation.init();
+        const imgNode = this.avatarRef?.current?.querySelector('img');
+        if (imgNode && this.props.src && imgNode.complete && imgNode.naturalWidth === 0) {
+            this.notifyImageError(this.imageVersion);
+        }
     }
 
-    componentDidUpdate(prevProps: AvatarProps) {
+    private notifyImageError(version: number, event?: React.SyntheticEvent<HTMLImageElement>) {
+        if (version === this.imageVersion && this.errorHandledForVersion !== version) {
+            this.errorHandledForVersion = version;
+            this.foundation.handleImgLoadError(event);
+        }
+    }
+
+    componentDidUpdate(prevProps: AvatarProps, prevState: AvatarState) {
+        if (this.props.src !== prevProps.src) {
+            this.imageVersion++;
+            this.errorHandledForVersion = -1;
+        }
         if (this.props.src && this.props.src !== prevProps.src) {
+            const version = this.imageVersion;
             const image = new Image(0, 0);
+            if (this.props.imgAttr?.crossOrigin) {
+                image.crossOrigin = this.props.imgAttr.crossOrigin;
+            }
+            if (this.props.imgAttr?.referrerPolicy) {
+                image.referrerPolicy = this.props.imgAttr.referrerPolicy;
+            }
             image.src = this.props.src;
             image.onload = () => {
-                this.setState({ isImgExist: true });
+                if (version === this.imageVersion) {
+                    this.setState({ isImgExist: true });
+                }
             };
             image.onerror = () => {
-                this.setState({ isImgExist: false });
+                this.notifyImageError(version);
             };
             image.onabort = () => {
-                this.setState({ isImgExist: false });
+                this.notifyImageError(version);
             };
         }
-        if (typeof this.props.children === "string" && this.props.children !== prevProps.children) {
+        // Text shows when there is no src or the image failed; clearing src keeps isImgExist true.
+        const isTextVisible = !this.props.src || !this.state.isImgExist;
+        const wasTextVisible = !prevProps.src || !prevState.isImgExist;
+        if (typeof this.props.children === "string" &&
+            isTextVisible &&
+            (this.props.children !== prevProps.children ||
+                this.props.size !== prevProps.size ||
+                this.props.gap !== prevProps.gap ||
+                !wasTextVisible)) {
             this.foundation.changeScale();
         }
     }
 
     componentWillUnmount() {
+        this.imageVersion++;
         this.foundation.destroy();
     }
 
@@ -173,8 +208,8 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
         this.foundation.handleLeave(e);
     }
 
-    handleError() {
-        this.foundation.handleImgLoadError();
+    handleError(event: React.SyntheticEvent<HTMLImageElement>) {
+        this.notifyImageError(this.imageVersion, event);
     }
 
     handleKeyDown(event: any) {
@@ -324,7 +359,10 @@ export default class Avatar extends BaseComponent<AvatarProps, AvatarState> {
             color,
             className,
             hoverMask,
+            onMouseEnter,
+            onMouseLeave,
             onClick,
+            onError,
             imgAttr,
             src,
             srcSet,

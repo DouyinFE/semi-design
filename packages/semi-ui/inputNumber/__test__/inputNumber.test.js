@@ -715,6 +715,23 @@ describe(`InputNumber`, () => {
         expect(inputNumber.find('input').instance().value).toBe('¥200.00');
     });
 
+    it('preserves controlled currency decimals when the locale uses a decimal comma', () => {
+        const onChange = sinon.spy();
+        const format = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format;
+        const wrapper = mount(<InputNumber currency="EUR" localeCode="de-DE" value={10} onChange={onChange} />);
+        try {
+            onChange.resetHistory();
+            wrapper.setProps({ value: 12.34 });
+            expect(wrapper.find('input').getDOMNode().value).toBe(format(12.34));
+            expect(onChange.called).toBe(false);
+
+            wrapper.setProps({ value: '1.234,56' });
+            expect(wrapper.find('input').getDOMNode().value).toBe(format(1234.56));
+        } finally {
+            wrapper.unmount();
+        }
+    });
+
     it('currency mode with string value', () => {
         const inputNumber = mount(<InputNumber currency="CNY" value="100.50" />);
         expect(inputNumber.find('input').instance().value).toBe('¥100.50');

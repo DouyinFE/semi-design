@@ -37,6 +37,9 @@ export interface SliderProps{
     'aria-label'?: string;
     'aria-labelledby'?: string;
     'aria-valuetext'?: string;
+    'aria-describedby'?: string;
+    'aria-errormessage'?: string;
+    'aria-invalid'?: boolean | 'false' | 'true' | 'grammar' | 'spelling';
     getAriaValueText?: (value: number, index?: number) => string;
     handleDot?: {
         size?: string;
@@ -346,8 +349,9 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
         } else {
             compareValue = currentValue;
         }
-        if (step !== 1) { // Find nearest step point
-            stepValue = Math.round(stepValue / step) * step;
+        if (step > 0) {
+            // Find the nearest step point, counting steps from min. A value rounded past max is clamped to max
+            stepValue = Math.min(max, min + Math.round((stepValue - min) / step) * step);
         }
         if (range && stepValue !== compareValue) {
             return isMin ? [stepValue, currentValue[1]] : [currentValue[0], stepValue];
@@ -420,17 +424,24 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
     outPutValue = (inputValue: SliderProps['value']) => {
         const checkHowManyDecimals = (num: number) => {
             const reg = /^\d+(\.\d+)?$/;
-            if (reg.test(String(num))) {
-                return num.toString().split('.')[1]?.length ?? 0;
+            const abs = Math.abs(num);
+            if (reg.test(String(abs))) {
+                return abs.toString().split('.')[1]?.length ?? 0;
             }
             return 0;
         };
         const step = this._adapter.getProp('step');
+        const { min: minValue, max: maxValue } = this._adapter.getStates();
         const transWay = (() => {
-            const decimals = checkHowManyDecimals(step);
+            // Values sit on min, min + step, min + 2 * step, ... so they need the decimals of both step and min
+            const decimals = Math.max(checkHowManyDecimals(step), checkHowManyDecimals(minValue));
             const multipler = Math.pow(10, decimals);
             return (value: number) => {
-                return Math.round(value * multipler) / multipler;
+                if (typeof maxValue === 'number' && value === maxValue) {
+                    return maxValue;
+                }
+                const rounded = Math.round(value * multipler) / multipler;
+                return typeof maxValue === 'number' ? Math.min(maxValue, rounded) : rounded;
             };
         })();
         

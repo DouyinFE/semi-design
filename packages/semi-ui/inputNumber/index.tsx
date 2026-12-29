@@ -328,7 +328,8 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                 this.foundation.updateStates({ value: newValue, number: null });
             } else {
                 let valueStr = value;
-                if (typeof value === 'number') {
+                // As on mount, keep currency amounts numeric because doParse expects localized strings.
+                if (typeof value === 'number' && !this.foundation._isCurrency()) {
                     valueStr = this.foundation.doFormat(value);
                 }
 
@@ -374,13 +375,13 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                          * We need to set the status to false after trigger focus event
                          */
                         if (this.clickUpOrDown) {
-                            obj.value = this.foundation.doFormat(obj.number, true);
+                            obj.value = this.foundation.doFormat(obj.number, true, this.foundation._isCurrency());
                             newValue = obj.value;
                         }
                         this.foundation.updateStates(obj, () => this.adapter.restoreCursor());
                     } else if (!isNaN(toNum)) {
                         // Update input content when controlled input is illegal and not NaN
-                        newValue = this.foundation.doFormat(toNum, false);
+                        newValue = this.foundation.doFormat(toNum, false, this.foundation._isCurrency());
                         this.foundation.updateStates({ value: newValue });
                     } else {
                         // Update input content when controlled input NaN
