@@ -529,25 +529,36 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
             updateOverflow?: boolean;
             updateOptions?: boolean;
             optionsList?: BasicOptionProps[];
-            reposition?: boolean
+            reposition?: boolean;
+            beforeUpdateOptions?: () => BasicOptionProps[] | undefined
         }
     ) {
-        const { updateOverflow = false, updateOptions = true, optionsList, reposition = false } = config || {};
-        // Diff against previous state before updating uncontrolled state so unbatched setState
-        // (e.g. async callers under React 16) does not erase the change in _notifyChange.
-        this._notifyChange(selections);
+        const {
+            updateOverflow = false,
+            updateOptions = true,
+            reposition = false,
+            beforeUpdateOptions,
+        } = config || {};
+        let { optionsList } = config || {};
+        // Snapshot previous selections before uncontrolled setState so unbatched callers
+        // (e.g. async calls under React 16) keep Semi's state-then-notify order without erasing the diff.
+        const prevSelections = this.getState('selections');
         if (!this._isControlledComponent()) {
             this._adapter.updateSelection(selections);
             if (updateOverflow) {
                 this.updateOverflowItemCount(selections.size);
             }
-            if (updateOptions) {
-                this.updateOptionsActiveStatus(selections, optionsList);
-            }
             if (reposition) {
                 this._adapter.rePositionDropdown();
             }
+            if (beforeUpdateOptions) {
+                optionsList = beforeUpdateOptions();
+            }
+            if (updateOptions) {
+                this.updateOptionsActiveStatus(selections, optionsList);
+            }
         }
+        this._notifyChange(selections, prevSelections);
     }
 
     setSelections(nextSelections: Map<any, BasicOptionProps>, options?: { closePanel?: boolean }) {
@@ -583,7 +594,10 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
                 this._notifySelect(nextOpt.value, nextOpt);
             }
         }
-        this._commitSelections(nextSelections, { updateOverflow: true });
+        this._commitSelections(nextSelections, {
+            updateOverflow: true,
+            reposition: Boolean(this.getState('isOpen')),
+        });
     }
 
     _handleMultipleSelect({ value, label, ...rest }: BasicOptionProps, event: MouseEvent | KeyboardEvent) {
@@ -602,7 +616,7 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
         }
         if (this._isControlledComponent()) {
             // Controlled components, directly notified
-            this._notifyChange(selections);
+            this._commitSelections(selections);
             if (this._isFilterable()) {
                 if (autoClearSearchValue) {
                     this.clearInput(event);
@@ -610,25 +624,26 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
                 this.focusInput();
             }
         } else {
-            // Uncontrolled components, update ui
-            this._adapter.updateSelection(selections);
-            this.updateOverflowItemCount(selections.size);
-            // In multi-select mode, the drop-down pop-up layer is repositioned every time the value is changed, because the height selection of the selection box may have changed
-            this._adapter.rePositionDropdown();
-            let { options } = this.getStates();
-            // Searchable filtering, when selected, resets Input
-            if (this._isFilterable()) {
-                // When filter active，if autoClearSearchValue is true，reset input after select
-                if (autoClearSearchValue) {
-                    this.clearInput(event);
-                    // At the same time, the filtering of options is also cleared, in order to show all candidates
-                    const sugInput = '';
-                    options = this._filterOption(options, sugInput);
-                }
-                this.focusInput();
-            }
-            this.updateOptionsActiveStatus(selections, options);
-            this._notifyChange(selections);
+            // Uncontrolled components, update ui and reposition dropdown as tag rows may change height
+            this._commitSelections(selections, {
+                updateOverflow: true,
+                reposition: true,
+                beforeUpdateOptions: () => {
+                    let { options } = this.getStates();
+                    // Searchable filtering, when selected, resets Input
+                    if (this._isFilterable()) {
+                        // When filter active, if autoClearSearchValue is true, reset input after select
+                        if (autoClearSearchValue) {
+                            this.clearInput(event);
+                            // At the same time, the filtering of options is also cleared, in order to show all candidates
+                            const sugInput = '';
+                            options = this._filterOption(options, sugInput);
+                        }
+                        this.focusInput();
+                    }
+                    return options;
+                },
+            });
         }
     }
 
@@ -1030,9 +1045,8 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
         }
     }
 
-    _notifyChange(selections: Map<any, any>) {
+    _notifyChange(selections: Map<any, any>, stateSelections: Map<any, any> = this.getState('selections')) {
         const { onChangeWithObject } = this.getProps();
-        const stateSelections = this.getState('selections');
 
         let notifyVal;
         const selectionsProps = [...selections.values()];

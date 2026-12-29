@@ -69,17 +69,46 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
         return currency === true ? this.getProp('defaultCurrency') : currency;
     }
 
+    _commitNumberState(
+        parsedNum: number | null | undefined,
+        formattedValue: string,
+        event: any,
+        options?: {
+            notifyValue?: string | number;
+            updateCb?: any;
+            directNotifyNumber?: boolean;
+            keepFocus?: boolean
+        }
+    ) {
+        const isControlled = this.isControlled();
+        // Snapshot previous number before uncontrolled setState so unbatched callers still diff accurately.
+        const prevNumber = this.getState('number');
+        if (!isControlled) {
+            if (parsedNum !== undefined) {
+                this._adapter.setNumber(parsedNum);
+            }
+            this._adapter.setValue(formattedValue, options?.updateCb);
+        }
+        if (options?.keepFocus) {
+            this._adapter.setFocusing(true, () => {
+                this._adapter.setClickUpOrDown(true);
+            });
+        }
+        if (options?.directNotifyNumber && typeof parsedNum === 'number') {
+            this._adapter.notifyChange(parsedNum, event);
+            this.notifyNumberChange(parsedNum, event, prevNumber);
+        } else {
+            this.notifyChange(options?.notifyValue ?? formattedValue, event, prevNumber);
+        }
+    }
+
     commitValue(rawInput: string | number | null | undefined, createEvent?: (value: string) => any): boolean {
         if (rawInput === null || rawInput === undefined || rawInput === '') {
             if (this.getState('focusing')) {
                 this._adapter.setFocusing(false);
             }
             const event = createEvent ? createEvent('') : null;
-            if (!this.isControlled()) {
-                this._adapter.setNumber(null);
-                this._adapter.setValue('');
-            }
-            this._adapter.notifyChange('', event);
+            this._commitNumberState(null, '', event, { notifyValue: '' });
             return true;
         }
         const rawValue = typeof rawInput === 'number' ? rawInput : String(rawInput);
@@ -92,23 +121,15 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
         }
         const formattedValue = this.doFormat(parsedNum, true, true);
         const event = createEvent ? createEvent(formattedValue) : null;
-        // Notify directly with parsedNum so custom parsers are not invoked a second time
-        // and notifyNumberChange compares against the previous number before setState.
-        this._adapter.notifyChange(parsedNum, event);
-        this.notifyNumberChange(parsedNum, event);
-        if (!this.isControlled()) {
-            this._adapter.setNumber(parsedNum);
-            this._adapter.setValue(formattedValue);
-        }
+        // Notify directly with parsedNum so custom parsers are not invoked a second time.
+        this._commitNumberState(parsedNum, formattedValue, event, { directNotifyNumber: true });
         return true;
     }
 
     _doInput(v = '', event: any = null, updateCb: any = null) {
-        let notifyVal = v;
-        let number = v;
+        let notifyVal: string | number = v;
+        let number: string | number = v;
         let isValidNumber = true;
-        const isControlled = this.isControlled();
-        // console.log(v);
 
         if (typeof v !== 'number') {
             number = this.doParse(v, false);
@@ -117,23 +138,18 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
 
         if (isValidNumber) {
             notifyVal = number;
+        }
 
-            if (!isControlled) {
-                this._adapter.setNumber(number as unknown as number);
+        this._commitNumberState(
+            isValidNumber ? (number as unknown as number) : undefined,
+            v,
+            event,
+            {
+                notifyValue: notifyVal,
+                updateCb,
+                keepFocus: Boolean(this.getProp('keepFocus')),
             }
-        }
-
-        if (!isControlled) {
-            this._adapter.setValue(v, updateCb);
-        }
-
-        if (this.getProp('keepFocus')) {
-            this._adapter.setFocusing(true, () => {
-                this._adapter.setClickUpOrDown(true);
-            });
-        }
-
-        this.notifyChange(notifyVal, event);
+        );
     }
 
     _registerInterval(cb?: (...args: any) => void) {
@@ -888,7 +904,7 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
         return false;
     }
 
-    notifyChange(value: string, e: any) {
+    notifyChange(value: string | number, e: any, prevNumber: number = this.getState('number')) {
         if (value == null || value === '') {
             this._adapter.notifyChange('', e);
         } else {
@@ -897,17 +913,16 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
             if (typeof parsedNum === 'number' && !isNaN(parsedNum)) {
                 // this._adapter.notifyChange(typeof value === 'number' ? parsedNum : this.afterParser(value), e);
                 this._adapter.notifyChange(parsedNum, e);
-                this.notifyNumberChange(parsedNum, e);
+                this.notifyNumberChange(parsedNum, e, prevNumber);
             } else {
-                this._adapter.notifyChange(this.afterParser(value), e);
+                this._adapter.notifyChange(this.afterParser(String(value)), e);
             }
         }
     }
 
-    notifyNumberChange(value: number, e: any) {
-        const { number } = this.getStates();
+    notifyNumberChange(value: number, e: any, prevNumber: number = this.getState('number')) {
         // Does not trigger numberChange if value is not a significant number
-        if (this.isValidNumber(value) && value !== number) {
+        if (this.isValidNumber(value) && value !== prevNumber) {
             this._adapter.notifyNumberChange(value, e);
         }
     }

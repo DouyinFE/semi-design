@@ -351,8 +351,7 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
             compareValue = currentValue;
         }
         if (step > 0) {
-            // Find the nearest step point, counting steps from min. A value rounded past max is clamped to max
-            stepValue = Math.min(max, min + Math.round((stepValue - min) / step) * step);
+            stepValue = this._snapToStep(stepValue);
         }
         if (range && stepValue !== compareValue) {
             return isMin ? [stepValue, currentValue[1]] : [currentValue[0], stepValue];
@@ -468,32 +467,35 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
         }
     };
 
-    setValue = (rawValue: number | number[]) => {
+    _snapToStep = (raw: number): number => {
         const { min, max } = this._adapter.getStates();
-        const { step, marks, range, disabled } = this.getProps();
+        const { step, marks } = this.getProps();
+        const clamped = Math.min(max, Math.max(min, raw));
+        if (typeof step === 'number' && step > 0) {
+            // Find the nearest step point, counting steps from min. A value rounded past max is clamped to max
+            return Math.min(max, min + Math.round((clamped - min) / step) * step);
+        }
+        if (step === null && marks) {
+            const markKeys = Object.keys(marks)
+                .map(Number)
+                .filter(n => Number.isFinite(n));
+            if (markKeys.length > 0) {
+                return markKeys.reduce((best, cur) =>
+                    Math.abs(cur - clamped) < Math.abs(best - clamped) ? cur : best
+                );
+            }
+        }
+        return clamped;
+    };
+
+    setValue = (rawValue: number | number[]) => {
+        const { range, disabled } = this.getProps();
         if (disabled) {
             return;
         }
-        const snapValue = (raw: number) => {
-            const clamped = Math.min(max, Math.max(min, raw));
-            if (typeof step === 'number' && step > 0) {
-                return Math.min(max, min + Math.round((clamped - min) / step) * step);
-            }
-            if (step === null && marks) {
-                const markKeys = Object.keys(marks)
-                    .map(Number)
-                    .filter(n => Number.isFinite(n));
-                if (markKeys.length > 0) {
-                    return markKeys.reduce((best, cur) =>
-                        Math.abs(cur - clamped) < Math.abs(best - clamped) ? cur : best
-                    );
-                }
-            }
-            return clamped;
-        };
         const nextValue = range && Array.isArray(rawValue)
-            ? rawValue.map(snapValue).sort((a, b) => a - b)
-            : snapValue(rawValue as number);
+            ? rawValue.map(this._snapToStep).sort((a, b) => a - b)
+            : this._snapToStep(rawValue as number);
         const output = this.outPutValue(nextValue);
         this._commitValue(output, true);
     };

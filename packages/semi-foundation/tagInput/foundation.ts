@@ -306,9 +306,9 @@ class TagInputFoundation extends BaseFoundation<TagInputAdapter> {
     _commitTags(newTagList: string[], clearInput = false) {
         if (!this._isControlledComponent()) {
             this._adapter.setTagsArray(newTagList);
-            if (clearInput) {
-                this._adapter.setInputValue('');
-            }
+        }
+        if (clearInput) {
+            this._adapter.setInputValue('');
         }
         this._adapter.notifyTagChange(newTagList);
     }
