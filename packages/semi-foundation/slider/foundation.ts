@@ -91,6 +91,7 @@ export interface SliderAdapter extends DefaultAdapter<SliderProps, SliderState>{
     updateDisabled: (disabled: SliderState['disabled']) => void;
     transNewPropsToState: <K extends keyof SliderState>(stateObj: Pick<SliderState, K>, callback?: () => void) => void;
     notifyChange: (callbackValue: number | number[]) => void;
+    notifyAfterChange?: (callbackValue: number | number[]) => void;
     notifyBlur: (e: any) => void;
     setDragging: (value: boolean[]) => void;
     updateCurrentValue: (value: SliderState['currentValue']) => void;
@@ -457,6 +458,46 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
         }
     };
 
+    _commitValue = (outputValue: number | number[], triggerAfterChange = false) => {
+        if (!this._isControlledComponent()) {
+            this._adapter.updateCurrentValue(outputValue);
+        }
+        this._adapter.notifyChange(outputValue);
+        if (triggerAfterChange) {
+            this._adapter.notifyAfterChange?.(outputValue);
+        }
+    };
+
+    setValue = (rawValue: number | number[]) => {
+        const { min, max } = this._adapter.getStates();
+        const { step, marks, range, disabled } = this.getProps();
+        if (disabled) {
+            return;
+        }
+        const snapValue = (raw: number) => {
+            const clamped = Math.min(max, Math.max(min, raw));
+            if (typeof step === 'number' && step > 0) {
+                return Math.min(max, min + Math.round((clamped - min) / step) * step);
+            }
+            if (step === null && marks) {
+                const markKeys = Object.keys(marks)
+                    .map(Number)
+                    .filter(n => Number.isFinite(n));
+                if (markKeys.length > 0) {
+                    return markKeys.reduce((best, cur) =>
+                        Math.abs(cur - clamped) < Math.abs(best - clamped) ? cur : best
+                    );
+                }
+            }
+            return clamped;
+        };
+        const nextValue = range && Array.isArray(rawValue)
+            ? rawValue.map(snapValue).sort((a, b) => a - b)
+            : snapValue(rawValue as number);
+        const output = this.outPutValue(nextValue);
+        this._commitValue(output, true);
+    };
+
     handleDisabledChange = (disabled: SliderState['disabled']) => {
         this._adapter.updateDisabled(disabled);
     };
@@ -748,10 +789,7 @@ export default class SliderFoundation extends BaseFoundation<SliderAdapter> {
                 update = currentValue !== outputValue;
             }
             if (update) {
-                if (!this._isControlledComponent()) {
-                    this._adapter.updateCurrentValue(outputValue);
-                }
-                this._adapter.notifyChange(outputValue);
+                this._commitValue(outputValue);
             }
             handlePrevent(event);
         }

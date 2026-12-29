@@ -780,7 +780,7 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                         throw new Error('Tag value must not be empty.');
                     }
                     if (typeof this.props.maxLength === 'number' && tag.length > this.props.maxLength) {
-                        this.props.onInputExceed?.(tag);
+                        this.foundation.notifyInputExceed(tag);
                         throw new Error(`Tag exceeds maxLength (${this.props.maxLength}).`);
                     }
                     if (this.props.allowDuplicates === false && this.state.tagsArray.includes(tag)) {
@@ -788,14 +788,10 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                     }
                     const next = [...this.state.tagsArray, tag];
                     if (typeof this.props.max === 'number' && next.length > this.props.max) {
-                        this.props.onExceed?.(next);
+                        this.foundation.notifyExceed(next);
                         throw new Error(`Cannot add more than ${this.props.max} tag(s).`);
                     }
-                    if (!('value' in this.props)) {
-                        this.setState({ tagsArray: next, inputValue: '' });
-                    }
-                    this.props.onAdd?.([tag]);
-                    this.props.onChange?.(next);
+                    this.foundation.addTags([tag]);
                 },
             },
             removeTag: {
@@ -836,7 +832,7 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                     const next: string[] = [];
                     for (const tag of raw) {
                         if (typeof this.props.maxLength === 'number' && tag.length > this.props.maxLength) {
-                            this.props.onInputExceed?.(tag);
+                            this.foundation.notifyInputExceed(tag);
                             throw new Error(`Tag "${tag}" exceeds maxLength (${this.props.maxLength}).`);
                         }
                         if (this.props.allowDuplicates === false && next.includes(tag)) {
@@ -845,13 +841,10 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                         next.push(tag);
                     }
                     if (typeof this.props.max === 'number' && next.length > this.props.max) {
-                        this.props.onExceed?.(next);
+                        this.foundation.notifyExceed(next);
                         throw new Error(`Cannot set more than ${this.props.max} tag(s).`);
                     }
-                    if (!('value' in this.props)) {
-                        this.setState({ tagsArray: next, inputValue: '' });
-                    }
-                    this.props.onChange?.(next);
+                    this.foundation.setTags(next);
                 },
             },
             clear: {

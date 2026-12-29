@@ -656,41 +656,16 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
         if (this.props.disabled || this.props.readonly || this.props.readOnly) {
             throw new Error('InputNumber is disabled or read-only.');
         }
-        if (rawInput === null || rawInput === undefined || rawInput === '') {
-            if (this.state.focusing) {
-                this.adapter.setFocusing(false);
-            }
-            const syntheticEvent = createSyntheticAgentEvent(
-                this.inputNode,
-                { value: '' }
-            ) as React.ChangeEvent<HTMLInputElement>;
-            if (!this.isControlled('value')) {
-                this.adapter.setNumber(null);
-                this.adapter.setValue('');
-            }
-            this.adapter.notifyChange('', syntheticEvent);
-            return;
-        }
-        const rawValue = typeof rawInput === 'number' ? rawInput : String(rawInput);
-        const parsedNum = this.foundation.doParse(rawValue, false, true, true);
-        if (typeof parsedNum !== 'number' || !Number.isFinite(parsedNum)) {
+        const committed = this.foundation.commitValue(
+            rawInput as string | number | null | undefined,
+            formattedValue =>
+                createSyntheticAgentEvent(
+                    this.inputNode,
+                    { value: formattedValue }
+                ) as React.ChangeEvent<HTMLInputElement>
+        );
+        if (!committed) {
             throw new Error(`Invalid InputNumber value: "${String(rawInput)}".`);
-        }
-        if (this.state.focusing) {
-            this.adapter.setFocusing(false);
-        }
-        const formattedValue = this.foundation.doFormat(parsedNum, true, true);
-        const syntheticEvent = createSyntheticAgentEvent(
-            this.inputNode,
-            { value: formattedValue }
-        ) as React.ChangeEvent<HTMLInputElement>;
-        // Notify directly with parsedNum so custom parsers are not invoked a second time
-        // and notifyNumberChange compares against the previous number before setState.
-        this.adapter.notifyChange(parsedNum, syntheticEvent);
-        this.foundation.notifyNumberChange(parsedNum, syntheticEvent);
-        if (!this.isControlled('value')) {
-            this.adapter.setNumber(parsedNum);
-            this.adapter.setValue(formattedValue);
         }
     };
 }

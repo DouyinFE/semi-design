@@ -960,33 +960,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                 }
                 resolved.push(item);
             }
-            const nextSelected = new Map(this.state.selectedItems);
-            const changedItems: DataItem[] = [];
-            for (const item of resolved) {
-                const isSelected = nextSelected.has(item.key);
-                if (mode === 'select' && !isSelected) {
-                    nextSelected.set(item.key, item);
-                    changedItems.push(item);
-                } else if (mode === 'deselect' && isSelected) {
-                    nextSelected.delete(item.key);
-                    changedItems.push(item);
-                }
-            }
-            if (changedItems.length === 0) {
-                return;
-            }
-            for (const item of changedItems) {
-                const changedItem = (this.foundation as any)._injectFullPath(item);
-                if (mode === 'select') {
-                    this.adapter.notifySelect(changedItem);
-                } else {
-                    this.adapter.notifyDeselect(changedItem);
-                }
-            }
-            if (!(this.foundation as any)._isControlledComponent()) {
-                this.adapter.updateSelected(nextSelected);
-            }
-            (this.foundation as any)._notifyChange(nextSelected);
+            this.foundation.applySelectionChanges(resolved, mode);
         };
 
         return {

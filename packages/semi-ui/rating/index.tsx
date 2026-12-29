@@ -392,7 +392,7 @@ export default class Rating extends BaseComponent<RatingProps, RatingState> {
                     if (normalized === 0 && this.props.allowClear === false && this.state.value !== 0) {
                         throw new Error('Rating cannot be cleared when allowClear is false.');
                     }
-                    this.adapter.updateValue(normalized);
+                    this.foundation.setValue(normalized);
                 },
             },
         },

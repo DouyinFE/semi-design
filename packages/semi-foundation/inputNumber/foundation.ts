@@ -69,6 +69,40 @@ class InputNumberFoundation extends BaseFoundation<InputNumberAdapter> {
         return currency === true ? this.getProp('defaultCurrency') : currency;
     }
 
+    commitValue(rawInput: string | number | null | undefined, createEvent?: (value: string) => any): boolean {
+        if (rawInput === null || rawInput === undefined || rawInput === '') {
+            if (this.getState('focusing')) {
+                this._adapter.setFocusing(false);
+            }
+            const event = createEvent ? createEvent('') : null;
+            if (!this.isControlled()) {
+                this._adapter.setNumber(null);
+                this._adapter.setValue('');
+            }
+            this._adapter.notifyChange('', event);
+            return true;
+        }
+        const rawValue = typeof rawInput === 'number' ? rawInput : String(rawInput);
+        const parsedNum = this.doParse(rawValue, false, true, true);
+        if (typeof parsedNum !== 'number' || !Number.isFinite(parsedNum)) {
+            return false;
+        }
+        if (this.getState('focusing')) {
+            this._adapter.setFocusing(false);
+        }
+        const formattedValue = this.doFormat(parsedNum, true, true);
+        const event = createEvent ? createEvent(formattedValue) : null;
+        // Notify directly with parsedNum so custom parsers are not invoked a second time
+        // and notifyNumberChange compares against the previous number before setState.
+        this._adapter.notifyChange(parsedNum, event);
+        this.notifyNumberChange(parsedNum, event);
+        if (!this.isControlled()) {
+            this._adapter.setNumber(parsedNum);
+            this._adapter.setValue(formattedValue);
+        }
+        return true;
+    }
+
     _doInput(v = '', event: any = null, updateCb: any = null) {
         let notifyVal = v;
         let number = v;

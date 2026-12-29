@@ -507,9 +507,7 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
                 }
             });
         } else {
-            this._adapter.updateSelection(selections);
-            // notify user
-            this._notifyChange(selections);
+            this._commitSelections(selections, { updateOptions: false });
 
             this.close({
                 event: event,
@@ -521,6 +519,73 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
         }
     }
 
+    notifyMaxLimit(option: BasicOptionProps) {
+        this._adapter.notifyMaxLimit(omit(option, '_scrollIndex'));
+    }
+
+    _commitSelections(
+        selections: Map<any, any>,
+        config?: {
+            updateOverflow?: boolean;
+            updateOptions?: boolean;
+            optionsList?: BasicOptionProps[];
+            reposition?: boolean
+        }
+    ) {
+        const { updateOverflow = false, updateOptions = true, optionsList, reposition = false } = config || {};
+        // Diff against previous state before updating uncontrolled state so unbatched setState
+        // (e.g. async callers under React 16) does not erase the change in _notifyChange.
+        this._notifyChange(selections);
+        if (!this._isControlledComponent()) {
+            this._adapter.updateSelection(selections);
+            if (updateOverflow) {
+                this.updateOverflowItemCount(selections.size);
+            }
+            if (updateOptions) {
+                this.updateOptionsActiveStatus(selections, optionsList);
+            }
+            if (reposition) {
+                this._adapter.rePositionDropdown();
+            }
+        }
+    }
+
+    setSelections(nextSelections: Map<any, BasicOptionProps>, options?: { closePanel?: boolean }) {
+        if (this._isDisabled()) {
+            return;
+        }
+        const prevSelections = this._adapter.getSelections();
+        if (!this._isMultiple()) {
+            const selected = Array.from(nextSelections.values())[0];
+            if (!selected) {
+                return;
+            }
+            if (selected._inputCreateOnly) {
+                this._adapter.notifyCreate(selected);
+            }
+            this._notifySelect(selected.value, selected);
+            this._commitSelections(nextSelections);
+            if (options?.closePanel !== false && this.getState('isOpen')) {
+                this.close();
+            }
+            return;
+        }
+        for (const [labelKey, prevOpt] of prevSelections.entries()) {
+            if (!nextSelections.has(labelKey)) {
+                this._notifyDeselect(prevOpt.value, prevOpt);
+            }
+        }
+        for (const [labelKey, nextOpt] of nextSelections.entries()) {
+            if (!prevSelections.has(labelKey)) {
+                if (nextOpt._inputCreateOnly) {
+                    this._adapter.notifyCreate(nextOpt);
+                }
+                this._notifySelect(nextOpt.value, nextOpt);
+            }
+        }
+        this._commitSelections(nextSelections, { updateOverflow: true });
+    }
+
     _handleMultipleSelect({ value, label, ...rest }: BasicOptionProps, event: MouseEvent | KeyboardEvent) {
         const maxLimit = this._adapter.getMaxLimit();
         const selections = this._adapter.getSelections();
@@ -529,7 +594,7 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
             this._notifyDeselect(value, { value, label, ...rest });
             selections.delete(label);
         } else if (maxLimit && selections.size >= maxLimit) {
-            this._adapter.notifyMaxLimit({ value, label, ...omit(rest, '_scrollIndex') });
+            this.notifyMaxLimit({ value, label, ...rest });
             return;
         } else {
             this._notifySelect(value, { value, label, ...rest });
@@ -569,15 +634,8 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
 
     clearSelected() {
         const selections = new Map();
-        if (this._isControlledComponent()) {
-            this._notifyChange(selections);
-            this._adapter.notifyClear();
-        } else {
-            this._adapter.updateSelection(selections);
-            this.updateOptionsActiveStatus(selections);
-            this._notifyChange(selections);
-            this._adapter.notifyClear();
-        }
+        this._commitSelections(selections);
+        this._adapter.notifyClear();
         // when call manually by ref method
         const { isOpen } = this.getStates();
         if (isOpen) {
@@ -608,19 +666,9 @@ export default class SelectFoundation extends BaseFoundation<SelectAdapter> {
     removeTag(item: BasicOptionProps) {
         const selections = this._adapter.getSelections();
         selections.delete(item.label);
-
-        if (this._isControlledComponent()) {
-            this._notifyDeselect(item.value, item);
-            this._notifyChange(selections);
-        } else {
-            this._notifyDeselect(item.value, item);
-            this._adapter.updateSelection(selections);
-            this.updateOverflowItemCount(selections.size);
-            this.updateOptionsActiveStatus(selections);
-            // Repostion drop-down layer, because the selection may have changed the number of rows, resulting in a height change
-            this._adapter.rePositionDropdown();
-            this._notifyChange(selections);
-        }
+        this._notifyDeselect(item.value, item);
+        // Reposition drop-down layer in uncontrolled mode, because removing a tag may change the trigger height
+        this._commitSelections(selections, { updateOverflow: true, reposition: true });
     }
 
 

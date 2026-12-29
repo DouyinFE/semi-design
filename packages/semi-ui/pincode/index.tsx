@@ -196,14 +196,7 @@ class PinCode extends BaseComponent<PinCodeProps, PinCodeState> {
                             throw new Error(`Invalid PinCode character "${ch}".`);
                         }
                     }
-                    if (!('value' in this.props)) {
-                        this.foundation.updateValueList(chars);
-                    }
-                    const joined = chars.join('');
-                    this.props.onChange?.(joined);
-                    if (chars.length >= count) {
-                        this.props.onComplete?.(joined);
-                    }
+                    this.foundation.setValueList(chars, { triggerComplete: true });
                 },
             },
             clear: {
@@ -212,10 +205,7 @@ class PinCode extends BaseComponent<PinCodeProps, PinCodeState> {
                     if (this.props.disabled) {
                         throw new Error('PinCode is disabled.');
                     }
-                    if (!('value' in this.props)) {
-                        this.foundation.updateValueList([]);
-                    }
-                    this.props.onChange?.('');
+                    this.foundation.setValueList([]);
                 },
             },
         },

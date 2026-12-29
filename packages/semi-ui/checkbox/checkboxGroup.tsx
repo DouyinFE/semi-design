@@ -314,10 +314,7 @@ class CheckboxGroup extends BaseComponent<CheckboxGroupProps, CheckboxGroupState
                             throw new Error(`Checkbox option "${item.label}" is disabled and cannot be unchecked.`);
                         }
                     }
-                    if (!('value' in this.props)) {
-                        this.setState({ value: nextValues });
-                    }
-                    this.props.onChange?.(nextValues);
+                    this.foundation.setValue(nextValues);
                 },
             },
         },

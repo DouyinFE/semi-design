@@ -976,7 +976,7 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                                         const isoDate = parseAgentDate(raw);
                                         if (isoDate) {
                                             const formatToken = this.props.format || getDefaultFormatTokenByType(type);
-                                            const formatted = (this.foundation as any).localeFormat(isoDate, formatToken);
+                                            const formatted = this.foundation.localeFormat(isoDate, formatToken);
                                             if (typeof formatted === 'string' && formatted.length > 0) {
                                                 normalizedInput = formatted;
                                                 parsed = this.foundation.parseInput(normalizedInput);
@@ -987,7 +987,7 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                                 if (!parsed || parsed.length === 0 || (isRange && parsed.length !== 2)) {
                                     throw new Error(`Invalid date value: "${raw}".`);
                                 }
-                                if ((this.foundation as any)._someDateDisabled(parsed, parsed)) {
+                                if (this.foundation.isDateDisabled(parsed, parsed)) {
                                     throw new Error(`Date "${raw}" is disabled.`);
                                 }
                                 this.foundation.handleInputChange(normalizedInput, createSyntheticAgentEvent());

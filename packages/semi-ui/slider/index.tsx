@@ -202,6 +202,9 @@ export default class Slider extends BaseComponent<SliderProps, SliderState> {
             notifyChange: (cbValue: number | number[]) => {
                 this.props.onChange(Array.isArray(cbValue) ? [...cbValue].sort((a, b) => a - b) : cbValue);
             },
+            notifyAfterChange: (cbValue: number | number[]) => {
+                this.props.onAfterChange?.(Array.isArray(cbValue) ? [...cbValue].sort((a, b) => a - b) : cbValue);
+            },
             notifyBlur: e => {
                 // Focus moving between the range handles stays inside the slider and is not a blur.
                 if (!this.sliderEl.current?.contains(e.relatedTarget as Node)) {
@@ -735,24 +738,6 @@ export default class Slider extends BaseComponent<SliderProps, SliderState> {
                         if (this.props.disabled) {
                             throw new Error('Slider is disabled.');
                         }
-                        const snapValue = (raw: number) => {
-                            const clamped = Math.min(max, Math.max(min, raw));
-                            if (typeof step === 'number' && step > 0) {
-                                return Math.min(max, min + Math.round((clamped - min) / step) * step);
-                            }
-                            if (step === null && this.props.marks) {
-                                const markKeys = Object.keys(this.props.marks)
-                                    .map(Number)
-                                    .filter(n => Number.isFinite(n));
-                                if (markKeys.length > 0) {
-                                    return markKeys.reduce((best, cur) =>
-                                        Math.abs(cur - clamped) < Math.abs(best - clamped) ? cur : best
-                                    );
-                                }
-                            }
-                            return clamped;
-                        };
-                        let nextValue: number | number[];
                         if (range) {
                             if (!Array.isArray(input.value) || input.value.length !== 2) {
                                 throw new Error('Range slider requires a 2-number array [min, max].');
@@ -761,20 +746,14 @@ export default class Slider extends BaseComponent<SliderProps, SliderState> {
                             if (rawPair.some(n => !Number.isFinite(n))) {
                                 throw new Error('Slider range values must be finite numbers.');
                             }
-                            nextValue = rawPair.map(snapValue).sort((a, b) => a - b);
+                            this.foundation.setValue(rawPair);
                         } else {
                             const num = Number(input.value);
                             if (!Number.isFinite(num)) {
                                 throw new Error('Slider value must be a finite number.');
                             }
-                            nextValue = snapValue(num);
+                            this.foundation.setValue(num);
                         }
-                        const output = this.foundation.outPutValue(nextValue);
-                        if (!('value' in this.props)) {
-                            this.setState({ currentValue: output });
-                        }
-                        this.props.onChange?.(output);
-                        this.props.onAfterChange?.(output);
                     },
                 },
             },

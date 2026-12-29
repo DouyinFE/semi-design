@@ -1633,32 +1633,17 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                                 !nextSelections.has(candidate.label) &&
                                 nextSelections.size >= maxLimit
                             ) {
-                                const exceedOption = { ...candidate };
-                                delete exceedOption._scrollIndex;
-                                this.adapter.notifyMaxLimit(exceedOption);
+                                this.foundation.notifyMaxLimit(candidate);
                                 throw new Error(`Cannot select more than ${maxLimit} option(s).`);
                             }
                             nextSelections.set(candidate.label, candidate);
                         }
 
                         if (!this.props.multiple) {
-                            const selected = Array.from(nextSelections.values())[0];
-                            if (!selected) {
+                            if (nextSelections.size === 0) {
                                 throw new Error('Select value is required.');
                             }
-                            if (selected._inputCreateOnly) {
-                                this.adapter.notifyCreate(selected);
-                            }
-                            (this.foundation as any)._notifySelect(selected.value, selected);
-                            // Notify before updating uncontrolled state so React 16 unbatched setState does not erase the diff.
-                            (this.foundation as any)._notifyChange(nextSelections);
-                            if (!('value' in this.props)) {
-                                this.adapter.updateSelection(nextSelections);
-                                this.foundation.updateOptionsActiveStatus(nextSelections);
-                            }
-                            if (this.state.isOpen) {
-                                this.foundation.close();
-                            }
+                            this.foundation.setSelections(nextSelections);
                             return;
                         }
 
@@ -1673,26 +1658,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                                 }
                             }
                         }
-                        for (const [labelKey, prevOpt] of prevSelections.entries()) {
-                            if (!nextSelections.has(labelKey)) {
-                                (this.foundation as any)._notifyDeselect(prevOpt.value, prevOpt);
-                            }
-                        }
-                        for (const [labelKey, nextOpt] of nextSelections.entries()) {
-                            if (!prevSelections.has(labelKey)) {
-                                if (nextOpt._inputCreateOnly) {
-                                    this.adapter.notifyCreate(nextOpt);
-                                }
-                                (this.foundation as any)._notifySelect(nextOpt.value, nextOpt);
-                            }
-                        }
-                        // Notify before updating uncontrolled state so React 16 unbatched setState does not erase the diff.
-                        (this.foundation as any)._notifyChange(nextSelections);
-                        if (!('value' in this.props)) {
-                            this.adapter.updateSelection(nextSelections);
-                            this.foundation.updateOverflowItemCount(nextSelections.size);
-                            this.foundation.updateOptionsActiveStatus(nextSelections);
-                        }
+                        this.foundation.setSelections(nextSelections);
                     },
                 },
                 clear: {
@@ -1704,16 +1670,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                         if (this.props.filter && this.props.searchPosition === strings.SEARCH_POSITION_TRIGGER) {
                             this.foundation.clearInput(createSyntheticAgentEvent(this.triggerRef.current) as any);
                         }
-                        const emptySelections = new Map();
-                        (this.foundation as any)._notifyChange(emptySelections);
-                        if (!('value' in this.props)) {
-                            this.adapter.updateSelection(emptySelections);
-                            this.foundation.updateOptionsActiveStatus(emptySelections);
-                        }
-                        this.adapter.notifyClear();
-                        if (this.state.isOpen) {
-                            this.adapter.rePositionDropdown();
-                        }
+                        this.foundation.clearSelected();
                     },
                 },
                 ...(this.props.filter

@@ -30,16 +30,7 @@ class CheckboxGroupFoundation extends BaseFoundation<CheckboxGroupAdapter> {
         this._adapter.notifyChange(value);
     }
 
-    handleChange(evt: BasicCheckboxEvent) {
-        const prevValue: any[] = this.getState('value');
-        let newValue = [];
-
-        if (evt.target.checked) {
-            newValue = [...prevValue, evt.target.value];
-        } else {
-            newValue = prevValue.filter((itm, idx) => itm !== evt.target.value);
-        }
-
+    setValue(newValue: any[]) {
         const isControlledMode = 'value' in this.getProps();
 
         if (isControlledMode) {
@@ -50,6 +41,19 @@ class CheckboxGroupFoundation extends BaseFoundation<CheckboxGroupAdapter> {
             this._adapter.updateGroupValue(newValue);
             this.notifyChange(newValue);
         }
+    }
+
+    handleChange(evt: BasicCheckboxEvent) {
+        const prevValue: any[] = this.getState('value');
+        let newValue = [];
+
+        if (evt.target.checked) {
+            newValue = [...prevValue, evt.target.value];
+        } else {
+            newValue = prevValue.filter((itm, idx) => itm !== evt.target.value);
+        }
+
+        this.setValue(newValue);
     }
 
     getFormatName() {
