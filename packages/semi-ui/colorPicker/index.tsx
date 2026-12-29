@@ -15,6 +15,7 @@ import "@douyinfe/semi-foundation/colorPicker/colorPicker.scss";
 import { cssClasses } from '@douyinfe/semi-foundation/colorPicker/constants';
 import Popover from '../popover';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { AgentComponent } from '@ui-connect/core';
 import {
     hexToHsva,
     hexToRgba, hsvaStringToHsva, hsvaToHex, hsvaToRgba,
@@ -42,9 +43,15 @@ export interface ColorPickerReactState extends ColorPickerState {
 class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>, ColorPickerReactState> {
     static __SemiComponentName__ = "ColorPicker";
     public foundation: ColorPickerFoundation;
+    private triggerRef: React.RefObject<HTMLDivElement>;
+    private pickerRef: React.RefObject<HTMLDivElement>;
+    private popoverRef: React.RefObject<Popover>;
 
     constructor(props: ColorPickerReactProps) {
         super(props);
+        this.triggerRef = React.createRef();
+        this.pickerRef = React.createRef();
+        this.popoverRef = React.createRef();
         this.foundation = new ColorPickerFoundation(this.adapter);
         const initValue = (props.value ?? props.defaultValue);
         this.state = {
@@ -107,11 +114,72 @@ class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>
     }
 
 
-    renderPicker() {
+    getAgentTriggerElement = (): HTMLElement | null => {
+        if (this.triggerRef.current) {
+            return this.triggerRef.current;
+        }
+        const tooltip = this.popoverRef.current?.tooltipRef?.current as any;
+        return tooltip?.adapter?.getTriggerDOM?.() ?? null;
+    };
+
+    getAgentAdapter = () => ({
+        type: 'color-picker',
+        getElement: () =>
+            this.props.usePopover
+                ? { root: this.getAgentTriggerElement(), overlay: this.pickerRef.current }
+                : this.pickerRef.current,
+        getState: () => {
+            const currentColor = this.foundation.getCurrentColor();
+            return {
+                hex: currentColor?.hex,
+                rgba: currentColor?.rgba,
+            };
+        },
+        actions: {
+            setColor: {
+                description: 'Set color using a hex, rgb(), rgba(), or hsv() string',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        color: { type: 'string' as const },
+                        hex: { type: 'string' as const },
+                        value: { type: 'string' as const },
+                    },
+                },
+                execute: (params?: Record<string, any>) => {
+                    const raw = String(params?.color ?? params?.hex ?? params?.value ?? '').trim();
+                    if (!raw) {
+                        throw new Error('ColorPicker setColor requires a non-empty color string');
+                    }
+                    const parsed = ColorPicker.colorStringToValue(raw);
+                    if (this.props.alpha) {
+                        this.foundation.handleChange(parsed.rgba, 'rgba');
+                    } else {
+                        this.foundation.handleChange(parsed.hex, 'hex');
+                    }
+                },
+            },
+        },
+    });
+
+    renderAgentBridge() {
+        return <AgentComponent getAdapter={this.getAgentAdapter} />;
+    }
+
+    renderPicker(includeBridge = true) {
         const { className: userClassName, style } = this.props;
         const className = cls(`${cssClasses.PREFIX}`, userClassName);
         const currentColor = this.foundation.getCurrentColor();
-        return <div className={className} style={style}>
+        return <div
+            ref={this.pickerRef}
+            className={className}
+            style={style}
+            aria-label={(this.props as any)['aria-label']}
+            aria-labelledby={(this.props as any)['aria-labelledby']}
+            aria-errormessage={(this.props as any)['aria-errormessage']}
+            aria-describedby={(this.props as any)['aria-describedby']}
+            aria-invalid={(this.props as any)['aria-invalid']}
+        >
             {this.props.topSlot}
             <ColorChooseArea hsva={currentColor.hsva} foundation={this.foundation} onChange={({ s, v }) => {
                 this.foundation.handleChange({
@@ -142,20 +210,39 @@ class ColorPicker extends BaseComponent<PropsWithChildren<ColorPickerReactProps>
                 foundation={this.foundation}
                 defaultFormat={this.props.defaultFormat}/>
             {this.props.bottomSlot}
+            {includeBridge ? this.renderAgentBridge() : null}
         </div>;
     }
 
     render() {
         const currentColor = this.foundation.getCurrentColor();
         if (this.props.usePopover) {
-            return <Popover {...this.props.popoverProps}
-                className={cls(`${cssClasses.PREFIX}-popover`, this.props.popoverProps?.className)}
-                content={this.renderPicker()}>
-                {this.props.children ?? <div style={{ backgroundColor: currentColor.hex }}
-                    className={cls(`${cssClasses.PREFIX}-popover-defaultChildren`)}></div>}
-            </Popover>;
+            return (
+                <>
+                    <Popover
+                        ref={this.popoverRef}
+                        {...this.props.popoverProps}
+                        className={cls(`${cssClasses.PREFIX}-popover`, this.props.popoverProps?.className)}
+                        content={this.renderPicker(false)}
+                    >
+                        {this.props.children ?? (
+                            <div
+                                ref={this.triggerRef}
+                                style={{ backgroundColor: currentColor.hex }}
+                                aria-label={(this.props as any)['aria-label']}
+                                aria-labelledby={(this.props as any)['aria-labelledby']}
+                                aria-errormessage={(this.props as any)['aria-errormessage']}
+                                aria-describedby={(this.props as any)['aria-describedby']}
+                                aria-invalid={(this.props as any)['aria-invalid']}
+                                className={cls(`${cssClasses.PREFIX}-popover-defaultChildren`)}
+                            />
+                        )}
+                    </Popover>
+                    {this.renderAgentBridge()}
+                </>
+            );
         } else {
-            return this.renderPicker();
+            return this.renderPicker(true);
         }
     }
 }

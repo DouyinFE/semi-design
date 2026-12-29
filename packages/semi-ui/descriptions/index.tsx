@@ -9,6 +9,7 @@ import DescriptionsContext, { DescriptionsAlign, DescriptionLayout } from './des
 import Item from './item';
 import DescriptionsFoundation, { DescriptionsAdapter } from "@douyinfe/semi-foundation/descriptions/foundation";
 import BaseComponent from '../_base/baseComponent';
+import { AgentComponent } from '@ui-connect/core';
 
 export type { DescriptionsItemProps } from './item';
 export type DescriptionsSize = 'small' | 'medium' | 'large';
@@ -68,6 +69,7 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
     };
 
     foundation: DescriptionsFoundation;
+    rootRef = React.createRef<HTMLDivElement>();
 
     constructor(props: DescriptionsProps) {
         super(props);
@@ -125,7 +127,7 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
         });
 
         return (
-            <div className={classNames} style={style} {...getDataAttr(rest)}>
+            <div ref={this.rootRef} className={classNames} style={style} {...getDataAttr(rest)}>
                 <table>
                     <tbody>
                         <DescriptionsContext.Provider value={{ align, layout }}>
@@ -133,9 +135,21 @@ class Descriptions extends BaseComponent<DescriptionsProps> {
                         </DescriptionsContext.Provider>
                     </tbody>
                 </table>
+                <AgentComponent
+                    getAdapter={this.getAgentAdapter}
+                />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'descriptions',
+        getElement: () => this.rootRef.current,
+        getState: () => {
+            const cols = (this.adapter.getColumns() || []).filter((item: any) => item && !item.hidden);
+            return { count: cols.length };
+        },
+    });
 }
 
 export default Descriptions;

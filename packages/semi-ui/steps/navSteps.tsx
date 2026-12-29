@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import getDataAttr from '@douyinfe/semi-foundation/utils/getDataAttr';
 import cls from 'classnames';
 import { stepsClasses as css } from '@douyinfe/semi-foundation/steps/constants';
+import { useStepsAgent } from './useStepsAgent';
 
 export type Size = 'default' | 'small';
 export interface NavStepsProps {
@@ -19,6 +20,7 @@ export interface NavStepsProps {
 
 const Steps = (props: NavStepsProps) => {
     const { size = 'default', current = 0, initial = 0, children, prefixCls = css.PREFIX, className, style, onChange, ...rest } = props;
+    const rootRef = useStepsAgent(props);
     const inner = useMemo(() => {
         const filteredChildren = Children.toArray(children).filter(c => isValidElement(c)) as Array<ReactElement<any>>;
         const total = filteredChildren.length;
@@ -48,7 +50,7 @@ const Steps = (props: NavStepsProps) => {
     });
 
     return (
-        <div aria-label={props["aria-label"]} className={wrapperCls} style={style} {...getDataAttr(rest)}>
+        <div ref={rootRef} aria-label={props["aria-label"]} className={wrapperCls} style={style} {...getDataAttr(rest)}>
             {inner}
         </div>
     );

@@ -95,17 +95,21 @@ export default class RatingFoundation<P = Record<string, any>, S = Record<string
         this._adapter.notifyHoverChange(undefined, null);
     }
 
+    setValue(nextValue: number, clearedHoverValue?: number) {
+        this._adapter.updateValue(nextValue);
+        if (clearedHoverValue !== undefined) {
+            this._adapter.notifyHoverChange(undefined, clearedHoverValue);
+        } else {
+            this._adapter.clearValue(null);
+        }
+    }
+
     handleClick(event: any, index: number) {
         const { allowClear } = this.getProps();
         const { value } = this.getStates();
         const newValue = this.getStarValue(index, event.pageX);
         const isReset = allowClear ? newValue === value : false;
-        this._adapter.updateValue(isReset ? 0 : newValue);
-        if (isReset) {
-            this._adapter.notifyHoverChange(undefined, newValue);
-        } else {
-            this._adapter.clearValue(null);
-        }
+        this.setValue(isReset ? 0 : newValue, isReset ? newValue : undefined);
     }
 
     handleFocus(e: any) {

@@ -8004,6 +8004,7 @@
         "@douyinfe/semi-icons": "2.105.2",
         "@douyinfe/semi-illustrations": "2.105.2",
         "@douyinfe/semi-theme-default": "2.105.2",
+        "@ui-connect/core": "^0.2.1",
         "@tiptap/core": "^3.10.7",
         "@tiptap/extension-document": "^3.10.7",
         "@tiptap/extension-hard-break": "^3.10.7",

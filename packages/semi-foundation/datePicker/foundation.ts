@@ -1280,6 +1280,10 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
     }
 
 
+    isDateDisabled(value: Date[], selectedValue: Date[] = value) {
+        return this._someDateDisabled(value, selectedValue);
+    }
+
     /**
      * Format locale date
      * locale get from LocaleProvider

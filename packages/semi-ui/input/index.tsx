@@ -8,6 +8,8 @@ import BaseComponent from '../_base/baseComponent';
 import '@douyinfe/semi-foundation/input/input.scss';
 import { isString, noop, isFunction, isUndefined } from 'lodash';
 import { IconClear, IconEyeOpened, IconEyeClosedSolid } from '@douyinfe/semi-icons';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText, isAgentSecretProp } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -163,6 +165,7 @@ class Input extends BaseComponent<InputProps, InputState> {
     });
 
     inputRef!: React.RefObject<HTMLInputElement>;
+    wrapperRef!: React.RefObject<HTMLDivElement>;
     prefixRef!: React.RefObject<React.ReactNode>;
     suffixRef!: React.RefObject<React.ReactNode>;
     foundation!: InputFoundation;
@@ -181,6 +184,7 @@ class Input extends BaseComponent<InputProps, InputState> {
             minLength: props.minLength,
         };
         this.inputRef = React.createRef();
+        this.wrapperRef = React.createRef();
         this.prefixRef = React.createRef();
         this.suffixRef = React.createRef();
         this.foundation = new InputFoundation(this.adapter);
@@ -506,8 +510,11 @@ class Input extends BaseComponent<InputProps, InputState> {
             [`${prefixCls}-sibling-modebtn`]: mode === 'password',
         });
         const inputValue = value === null || value === undefined ? '' : value;
+        const { 'data-agent-secret': agentSecret, ...inputRest } = rest as Record<string, unknown>;
+        const isDirectSecret = isAgentSecretProp(agentSecret);
         const inputProps: React.InputHTMLAttributes<HTMLInputElement> = {
-            ...rest,
+            ...(inputRest as React.InputHTMLAttributes<HTMLInputElement>),
+            ...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {}),
             style: inputStyle,
             className: inputCls,
             disabled,
@@ -544,11 +551,17 @@ class Input extends BaseComponent<InputProps, InputState> {
             };
         }
 
+        // Mirror data-agent-ignore and data-agent-secret onto the outer wrapper so bridge anchor checks honor them.
+        const agentIgnore = (rest as Record<string, unknown>)['data-agent-ignore'];
+
         return (
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events,jsx-a11y/no-static-element-interactions
             <div
+                ref={this.wrapperRef}
                 className={wrapperCls}
                 style={wrapperStyle}
+                {...(agentIgnore !== undefined ? { 'data-agent-ignore': agentIgnore } : {})}
+                {...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {})}
                 onMouseEnter={e => this.handleMouseOver(e)}
                 onMouseLeave={e => this.handleMouseLeave(e)}
                 onClick={e => this.handleClick(e)}
@@ -560,9 +573,76 @@ class Input extends BaseComponent<InputProps, InputState> {
                 {this.renderSuffix(suffixAllowClear)}
                 {this.renderModeBtn()}
                 {this.renderAppend()}
+                <AgentComponent enabled={type !== 'hidden'} getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'input',
+        getElement: () => this.wrapperRef.current || this.inputRef.current,
+        getMeta: () => {
+            const isSecret =
+                this.props.mode === 'password' ||
+                this.props.type === 'password' ||
+                isAgentSecretProp((this.props as Record<string, unknown>)['data-agent-secret']);
+            return {
+                label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
+                disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+                ...(isSecret ? { secret: true } : {}),
+            };
+        },
+        getState: () => ({
+            value: this.state.value === null || this.state.value === undefined ? '' : String(this.state.value),
+        }),
+        actions: {
+            setValue: {
+                description: 'Set the text value of this input',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: { type: 'string' as const },
+                    },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.type === 'hidden') {
+                        throw new Error('Hidden input cannot be modified.');
+                    }
+                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                        throw new Error('Input is disabled or read-only.');
+                    }
+                    const nextValue = input.value === undefined || input.value === null ? '' : String(input.value);
+                    if (
+                        typeof this.props.maxLength === 'number' &&
+                        !isFunction(this.props.getValueLength) &&
+                        nextValue.length > this.props.maxLength
+                    ) {
+                        throw new Error(`Input value exceeds maxLength (${this.props.maxLength}).`);
+                    }
+                    const syntheticEvent = createSyntheticAgentEvent(
+                        this.inputRef.current || this.wrapperRef.current,
+                        { value: nextValue }
+                    ) as React.ChangeEvent<HTMLInputElement>;
+                    this.foundation.handleChange(nextValue, syntheticEvent);
+                },
+            },
+            clear: {
+                description: 'Clear the input value',
+                execute: () => {
+                    if (this.props.type === 'hidden') {
+                        throw new Error('Hidden input cannot be modified.');
+                    }
+                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                        throw new Error('Input is disabled or read-only.');
+                    }
+                    this.foundation.handleClear(
+                        createSyntheticAgentEvent(this.inputRef.current || this.wrapperRef.current)
+                    );
+                },
+            },
+        },
+    });
 }
 
 const ForwardInput = React.forwardRef<HTMLInputElement, Omit<InputProps, 'forwardRef'>>((props, ref) => <Input {...props} forwardRef={ref} />);

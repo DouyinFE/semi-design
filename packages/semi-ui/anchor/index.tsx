@@ -12,6 +12,8 @@ import getUuid from '@douyinfe/semi-foundation/utils/uuid';
 import { ArrayElement } from '../_base/base';
 import ConfigContext, { ContextValue } from '../configProvider/context';
 import { ShowTooltip } from '../typography/interface';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -94,10 +96,12 @@ class Anchor extends BaseComponent<AnchorProps, AnchorState> {
     clickHandler: ReturnType<typeof debounce>;
     context: ContextValue;
     linkWrapperRef: React.RefObject<HTMLDivElement>;
+    rootRef: React.RefObject<HTMLDivElement>;
     resizeObserver: ResizeObserver | null;
 
     constructor(props: AnchorProps) {
         super(props);
+        this.rootRef = React.createRef();
         this.state = {
             activeLink: '',
             links: [],
@@ -364,6 +368,7 @@ class Anchor extends BaseComponent<AnchorProps, AnchorState> {
                 }}
             >
                 <div
+                    ref={this.rootRef}
                     role="navigation"
                     aria-label={ariaLabel || 'Side navigation'}
                     className={wrapperCls}
@@ -377,10 +382,49 @@ class Anchor extends BaseComponent<AnchorProps, AnchorState> {
                     <div className={anchorWrapper} role="list" ref={this.linkWrapperRef}>
                         {this.renderChildren()}
                     </div>
+                    <AgentComponent
+                        getAdapter={this.getAgentAdapter}
+                    />
                 </div>
             </AnchorContext.Provider>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'anchor',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'] || 'Side navigation',
+        }),
+        getState: () => ({
+            activeLink: this.state.activeLink || null,
+            count: this.state.links.length,
+        }),
+        getItems: () =>
+            this.state.links.map(href => ({
+                href,
+                active: href === this.state.activeLink,
+            })),
+        actions: {
+            scrollTo: {
+                description: 'Scroll to an anchor target by href',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        href: { type: 'string' as const },
+                        link: { type: 'string' as const },
+                    },
+                },
+                execute: (params?: Record<string, any>) => {
+                    const href = String(params?.href ?? params?.link ?? '').trim();
+                    if (!href) {
+                        throw new Error('Anchor scrollTo requires href');
+                    }
+                    this.handleClick(createSyntheticAgentEvent(this.rootRef.current) as any, href);
+                },
+            },
+        },
+    });
 }
 
 export default Anchor;

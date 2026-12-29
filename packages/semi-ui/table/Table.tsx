@@ -38,6 +38,7 @@ import '@douyinfe/semi-foundation/table/table.scss';
 import Spin from '../spin';
 import BaseComponent from '../_base/baseComponent';
 import LocaleConsumer from '../locale/localeConsumer';
+import { AgentComponent } from '@ui-connect/core';
 import ColumnShape from './ColumnShape';
 import getColumns from './getColumns';
 import TableContext, { TableContextProps } from './table-context';
@@ -1793,9 +1794,28 @@ class Table<RecordType extends Record<string, any>> extends BaseComponent<Normal
                         </div>
                     </Spin>
                 </TableContextProvider>
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'table',
+        getElement: () => this.rootWrapRef.current,
+        getMeta: () => ({
+            label:
+                typeof (this.props as any).title === 'string'
+                    ? (this.props as any).title
+                    : (this.props as any)['aria-label'],
+            pending: Boolean(this.props.loading),
+        }),
+        getState: () => {
+            const rows = Array.isArray(this.state.dataSource) ? this.state.dataSource : [];
+            return {
+                rowCount: rows.length,
+            };
+        },
+    });
 }
 
 export default Table;

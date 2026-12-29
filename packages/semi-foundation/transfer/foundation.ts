@@ -146,10 +146,7 @@ export default class TransferFoundation<P = Record<string, any>, S = Record<stri
             default:
                 break;
         }
-        if (!this._isControlledComponent()) {
-            this._adapter.updateSelected(newSelectedItems);
-        }
-        this._notifyChange(newSelectedItems);
+        this._commitSelected(newSelectedItems);
     }
 
     handleClear() {
@@ -165,30 +162,57 @@ export default class TransferFoundation<P = Record<string, any>, S = Record<stri
                 newSelectedItems.delete(item.key);
             }
         });
-        if (!this._isControlledComponent()) {
-            this._adapter.updateSelected(newSelectedItems);
-        }
-        this._notifyChange(newSelectedItems);
+        this._commitSelected(newSelectedItems);
     }
 
-    handleSelectOrRemove(item: BasicResolvedDataItem) {
-        const { disabled } = this.getProps();
-        const selectedItems = this._adapter.getSelected();
-        const changedItem = this._injectFullPath(item);
-        if (disabled || item.disabled) {
-            return;
-        }
-        if (selectedItems.has(item.key)) {
-            selectedItems.delete(item.key);
-            this._adapter.notifyDeselect(changedItem);
-        } else {
-            selectedItems.set(item.key, item);
-            this._adapter.notifySelect(changedItem);
-        }
+    _commitSelected(selectedItems: DataItemMap) {
         if (!this._isControlledComponent()) {
             this._adapter.updateSelected(selectedItems);
         }
         this._notifyChange(selectedItems);
+    }
+
+    applySelectionChanges(items: BasicResolvedDataItem[], mode: 'select' | 'deselect') {
+        const { disabled } = this.getProps();
+        if (disabled) {
+            return;
+        }
+        const selectedItems = this._adapter.getSelected();
+        const changedItems: BasicResolvedDataItem[] = [];
+        for (const item of items) {
+            if (item.disabled) {
+                continue;
+            }
+            const isSelected = selectedItems.has(item.key);
+            if (mode === 'select' && !isSelected) {
+                selectedItems.set(item.key, item);
+                changedItems.push(item);
+            } else if (mode === 'deselect' && isSelected) {
+                selectedItems.delete(item.key);
+                changedItems.push(item);
+            }
+        }
+        if (changedItems.length === 0) {
+            return;
+        }
+        for (const item of changedItems) {
+            const changedItem = this._injectFullPath(item);
+            if (mode === 'select') {
+                this._adapter.notifySelect(changedItem);
+            } else {
+                this._adapter.notifyDeselect(changedItem);
+            }
+        }
+        this._commitSelected(selectedItems);
+    }
+
+    handleSelectOrRemove(item: BasicResolvedDataItem) {
+        const { disabled } = this.getProps();
+        if (disabled || item.disabled) {
+            return;
+        }
+        const selectedItems = this._adapter.getSelected();
+        this.applySelectionChanges([item], selectedItems.has(item.key) ? 'deselect' : 'select');
     }
 
     handleSelect(values: BasicTreeValue) {
@@ -228,10 +252,7 @@ export default class TransferFoundation<P = Record<string, any>, S = Record<stri
             return;
         });
 
-        if (!this._isControlledComponent()) {
-            this._adapter.updateSelected(nextSelectedItemsMap);
-        }
-        this._notifyChange(nextSelectedItemsMap);
+        this._commitSelected(nextSelectedItemsMap);
     }
 
     getValuesAndItemsFromMap(selectedItems: DataItemMap) {

@@ -10,6 +10,8 @@ import type { DebouncedFunc } from 'lodash';
 import { IconClear } from '@douyinfe/semi-icons';
 import ResizeObserver, { ResizeEntry } from '../resizeObserver';
 import type { CSSProperties } from 'react';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, isAgentSecretProp } from '../_utils/agent';
 
 const prefixCls = cssClasses.PREFIX;
 
@@ -156,6 +158,7 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
 
     focusing: boolean;
     libRef: React.RefObject<HTMLInputElement>;
+    wrapperRef: React.RefObject<HTMLDivElement>;
     foundation: TextAreaFoundation;
     throttledResizeTextarea: DebouncedFunc<typeof this.foundation.resizeTextarea>;
     throttledNotifyNativeResize: DebouncedFunc<(entries: ResizeEntry[]) => void>;
@@ -182,6 +185,7 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
         this.lineNumberResizeObserver = null;
 
         this.libRef = React.createRef<HTMLInputElement>();
+        this.wrapperRef = React.createRef<HTMLDivElement>();
         this.lineNumberRef = React.createRef<HTMLDivElement>();
         this.throttledResizeTextarea = throttle(this.foundation.resizeTextarea, 10);
         this.throttledNotifyNativeResize = throttle(this.handleNativeResize, 10);
@@ -575,8 +579,16 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
 
         const shouldObserveNativeResize = !autosize && hasResizeProp && resize && resize !== 'none';
         
+        const {
+            'data-agent-secret': agentSecret,
+            'data-agent-ignore': agentIgnore,
+            ...textareaRest
+        } = rest as Record<string, unknown>;
+        const isDirectSecret = isAgentSecretProp(agentSecret);
+
         const itemProps = {
-            ...omit(rest, 'insetLabel', 'insetLabelId', 'getValueLength', 'onClear', 'showClear', 'disabledEnterStartNewLine', 'composition'),
+            ...omit(textareaRest, 'insetLabel', 'insetLabelId', 'getValueLength', 'onClear', 'showClear', 'disabledEnterStartNewLine', 'composition'),
+            ...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {}),
             style: mergedTextareaStyle,
             autoFocus: autoFocus || this.props['autofocus'],
             className: itemCls,
@@ -605,8 +617,11 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
 
         return (
             <div
+                ref={this.wrapperRef}
                 className={wrapperCls}
                 style={style}
+                {...(agentIgnore !== undefined ? { 'data-agent-ignore': agentIgnore } : {})}
+                {...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {})}
                 onMouseEnter={e => this.foundation.handleMouseEnter(e)}
                 onMouseLeave={e => this.foundation.handleMouseLeave(e)}
                 onClick={e => this.handleClick(e)}
@@ -641,9 +656,66 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
                 )}
                 {this.renderClearBtn()}
                 {this.renderCounter()}
+                <AgentComponent
+                    getAdapter={this.getAgentAdapter}
+                />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'textarea',
+        getElement: () => this.wrapperRef.current || (this.libRef.current as unknown as Element | null),
+        getMeta: () => ({
+            label: this.props['aria-label'],
+            disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+            ...(isAgentSecretProp((this.props as Record<string, unknown>)['data-agent-secret']) ? { secret: true } : {}),
+        }),
+        getState: () => ({
+            value: this.state.value === null || this.state.value === undefined ? '' : String(this.state.value),
+        }),
+        actions: {
+            setValue: {
+                description: 'Set the text content of this textarea',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: { type: 'string' as const },
+                    },
+                    required: ['value'],
+                },
+                execute: input => {
+                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                        throw new Error('TextArea is disabled or read-only.');
+                    }
+                    const nextValue = input.value === undefined || input.value === null ? '' : String(input.value);
+                    if (
+                        typeof this.props.maxLength === 'number' &&
+                        !isFunction(this.props.getValueLength) &&
+                        nextValue.length > this.props.maxLength
+                    ) {
+                        throw new Error(`TextArea value exceeds maxLength (${this.props.maxLength}).`);
+                    }
+                    const syntheticEvent = createSyntheticAgentEvent(
+                        (this.libRef.current as unknown as Element | null) || this.wrapperRef.current,
+                        { value: nextValue }
+                    ) as React.ChangeEvent<HTMLTextAreaElement>;
+                    this.foundation.handleChange(nextValue, syntheticEvent);
+                },
+            },
+            clear: {
+                description: 'Clear the textarea content',
+                execute: () => {
+                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+                        throw new Error('TextArea is disabled or read-only.');
+                    }
+                    this.foundation.handleClear(
+                        createSyntheticAgentEvent((this.libRef.current as unknown as Element | null) || this.wrapperRef.current)
+                    );
+                },
+            },
+        },
+    });
 }
 
 const ForwardTextarea = React.forwardRef<HTMLTextAreaElement, Omit<TextAreaProps, 'forwardRef'>>((props, ref) => (

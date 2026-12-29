@@ -21,6 +21,8 @@ import { RenderItemProps, Sortable } from '../_sortable';
 import { verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { FixedSizeList as VirtualList, ListChildComponentProps } from 'react-window';
 import AutoSizer from '../tree/autoSizer';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText, resolveAgentOption, toAgentSerializable } from '../_utils/agent';
 
 export interface DataItem extends BasicDataItem {
     label?: React.ReactNode;
@@ -53,7 +55,7 @@ export interface RenderSelectedItemProps extends DataItem {
     /**
      * The full path of the node in treeList mode (only available when showPath is true)
      */
-    fullPath?: Array<FullPathItem>;
+    fullPath?: Array<FullPathItem>
 }
 
 export interface EmptyContent {
@@ -126,7 +128,7 @@ export interface PaginationProps {
     /** Number of items per page */
     pageSize?: number;
     /** Callback when page changes */
-    onPageChange?: (currentPage: number) => void;
+    onPageChange?: (currentPage: number) => void
 }
 
 export interface ResolvedDataItem extends DataItem {
@@ -152,7 +154,7 @@ interface HeaderConfig {
     showButton: boolean;
     num: number;
     allChecked?: boolean;
-    leafOnlyNum?: number;
+    leafOnlyNum?: number
 }
 
 type SourceHeaderProps = {
@@ -160,7 +162,7 @@ type SourceHeaderProps = {
     showButton: boolean;
     allChecked: boolean;
     onAllClick: () => void;
-    leafOnlyNum?: number;
+    leafOnlyNum?: number
 }
 
 type SelectedHeaderProps = {
@@ -174,7 +176,7 @@ export interface TransferState {
     selectedItems: Map<number | string, ResolvedDataItem>;
     searchResult: Set<number | string>;
     inputValue: string;
-    leftCurrentPage: number;
+    leftCurrentPage: number
 }
 
 export interface TransferProps {
@@ -262,9 +264,11 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
     };
 
     _treeRef: Tree = null;
+    rootRef: React.RefObject<HTMLDivElement>;
 
     constructor(props: TransferProps) {
         super(props);
+        this.rootRef = React.createRef();
         const { defaultValue = [], type, pagination } = props;
         const dataSource = type === strings.TYPE_TREE_TO_LIST ? props.treeProps?.treeData ?? props.dataSource : props.dataSource;
         this.foundation = new TransferFoundation<TransferProps, TransferState>(this.adapter);
@@ -401,6 +405,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                     disabled={disabled}
                     onChange={this.onInputChange}
                     {...inputProps}
+                    data-agent-ignore="true"
                 />
             </div>
         );
@@ -436,6 +441,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                         size="small"
                         className={`${prefixCls}-header-all`}
                         onClick={onAllClick}
+                        data-agent-ignore="true"
                     >
                         {allContent}
                     </Button>
@@ -464,6 +470,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                 role="listitem"
                 onChange={() => this.onSelectOrRemove(item)}
                 x-semi-children-alias={`dataSource[${index}].label`}
+                data-agent-ignore="true"
             >
                 {item.label}
             </Checkbox>
@@ -565,6 +572,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                                     currentPage={currentPage}
                                     pageSize={pageSize}
                                     onPageChange={this.handleLeftPageChange}
+                                    data-agent-ignore="true"
                                 />
                             </div>
                         )}
@@ -640,6 +648,7 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
                 style={{ flex: 1, overflow: 'overlay' }}
                 onChange={onChange}
                 {...restTreeProps}
+                data-agent-ignore="true"
             />
         );
     }
@@ -894,14 +903,172 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
         return (
             <LocaleConsumer componentName="Transfer">
                 {(locale: Locale['Transfer']) => (
-                    <div className={transferCls} style={style} {...this.getDataAttr(rest)}>
+                    <div
+                        ref={this.rootRef}
+                        className={transferCls}
+                        style={style}
+                        aria-label={(this.props as any)['aria-label']}
+                        aria-labelledby={(this.props as any)['aria-labelledby']}
+                        aria-errormessage={(this.props as any)['aria-errormessage']}
+                        aria-describedby={(this.props as any)['aria-describedby']}
+                        aria-invalid={(this.props as any)['aria-invalid']}
+                        {...this.getDataAttr(rest)}
+                    >
                         {this.renderLeft(locale)}
                         {this.renderRight(locale)}
+                        <AgentComponent
+                            getAdapter={this.getAgentAdapter}
+                        />
                     </div>
                 )}
             </LocaleConsumer>
         );
     }
+
+    getAgentAdapter = () => {
+        const resolveItem = (target: unknown) => {
+            const byKey = this.state.data.find(d => d.key === target);
+            if (byKey) {
+                return byKey;
+            }
+            const matched = resolveAgentOption(
+                this.state.data,
+                target,
+                d => d.value,
+                d => extractAgentText(d.label),
+                'Transfer item'
+            );
+            if (!matched) {
+                throw new Error(`Transfer item not found: ${String(target)}`);
+            }
+            return matched;
+        };
+
+        // Validate all targets against a single snapshot before mutating state so batch
+        // operations stay atomic under React 18 batching and controlled mode.
+        const applySelectionBatch = (params: Record<string, any> | undefined, mode: 'select' | 'deselect') => {
+            if (this.props.disabled) {
+                throw new Error('Transfer is disabled');
+            }
+            const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
+            const targets = Array.isArray(raw) ? raw : [raw];
+            const resolved: DataItem[] = [];
+            for (const target of targets) {
+                const item = resolveItem(target);
+                if (item.disabled) {
+                    throw new Error(`Transfer item is disabled: ${String(target)}`);
+                }
+                resolved.push(item);
+            }
+            this.foundation.applySelectionChanges(resolved, mode);
+        };
+
+        return {
+            type: 'transfer',
+            getElement: () => this.rootRef.current,
+            getMeta: () => ({
+                disabled: Boolean(this.props.disabled),
+            }),
+            getState: () => {
+                const { values } = this.foundation.getValuesAndItemsFromMap(this.state.selectedItems);
+                return {
+                    selectedValues: toAgentSerializable(values),
+                    selectedKeys: Array.from(this.state.selectedItems.keys()),
+                    totalCount: this.state.data.length,
+                };
+            },
+            getItems: () =>
+                this.state.data.map(item => ({
+                    key: item.key,
+                    value: toAgentSerializable(item.value),
+                    label: extractAgentText(item.label),
+                    selected: this.state.selectedItems.has(item.key),
+                    disabled: Boolean(item.disabled),
+                })),
+            actions: {
+                select: {
+                    description: 'Select item(s) by key, value, or label',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            values: { type: 'array' as const },
+                            keys: { type: 'array' as const },
+                            value: { type: ['string', 'number'] as const },
+                            key: { type: ['string', 'number'] as const },
+                            label: { type: 'string' as const },
+                        },
+                    },
+                    execute: (params?: Record<string, any>) => {
+                        applySelectionBatch(params, 'select');
+                    },
+                },
+                deselect: {
+                    description: 'Deselect item(s) by key, value, or label',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            values: { type: 'array' as const },
+                            keys: { type: 'array' as const },
+                            value: { type: ['string', 'number'] as const },
+                            key: { type: ['string', 'number'] as const },
+                            label: { type: 'string' as const },
+                        },
+                    },
+                    execute: (params?: Record<string, any>) => {
+                        applySelectionBatch(params, 'deselect');
+                    },
+                },
+                setValue: {
+                    description: 'Replace selected values with the given array',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            values: { type: 'array' as const },
+                            value: { type: 'array' as const },
+                        },
+                    },
+                    execute: (params?: Record<string, any>) => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
+                        }
+                        const raw = params?.values ?? params?.value;
+                        const targets = Array.isArray(raw) ? raw : [];
+                        const resolvedItems = targets.map(resolveItem);
+                        const desiredKeys = new Set(resolvedItems.map(item => item.key));
+                        for (const item of resolvedItems) {
+                            if (item.disabled && !this.state.selectedItems.has(item.key)) {
+                                throw new Error(`Transfer item is disabled: ${String(item.key)}`);
+                            }
+                        }
+                        for (const [key, item] of this.state.selectedItems.entries()) {
+                            if (item.disabled && !desiredKeys.has(key)) {
+                                throw new Error(`Transfer item is disabled: ${String(key)}`);
+                            }
+                        }
+                        this.foundation.handleSelect(resolvedItems.map(item => item.value));
+                    },
+                },
+                selectAll: {
+                    description: 'Select all available items',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
+                        }
+                        this.foundation.handleAll(true);
+                    },
+                },
+                clear: {
+                    description: 'Clear all selected items',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('Transfer is disabled');
+                        }
+                        this.foundation.handleClear();
+                    },
+                },
+            },
+        };
+    };
 }
 
 export default Transfer;

@@ -10,6 +10,7 @@ import { FormStateContext, FormApiContext, FormUpdaterContext } from './context'
 import { isEmptyChildren } from '../_base/reactUtils';
 import Row from '../grid/row';
 import { cloneDeep, getDefaultPropsFromGlobalConfig } from '../_utils/index';
+import { AgentComponent } from '@ui-connect/core';
 import Slot from './slot';
 import Section from './section';
 import Label from './label';
@@ -134,9 +135,11 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
     static useForm = useForm;
 
     formApi: FormApi<Values>;
+    formRef: React.RefObject<HTMLFormElement>;
 
     constructor(props: BaseFormProps<Values>) {
         super(props);
+        this.formRef = React.createRef<HTMLFormElement>();
         this.state = {
             formId: '',
         };
@@ -335,6 +338,7 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
 
         const formContent = (
             <form
+                ref={this.formRef}
                 style={style}
                 {...rest}
                 onReset={this.reset}
@@ -344,6 +348,7 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
                 x-form-id={id ? id : formId}
             >
                 {this.content}
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </form>
         );
         const withRowForm = <Row>{formContent}</Row>;
@@ -357,6 +362,40 @@ class Form<Values extends Record<string, any> = any> extends BaseComponent<BaseF
             </FormUpdaterContext.Provider>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'form',
+        getElement: () => this.formRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'] || this.props.id || undefined,
+            disabled: Boolean(this.props.disabled),
+        }),
+        getState: () => {
+            const liveState = this.foundation.getFormState(false);
+            const rawErrors = liveState?.errors || {};
+            let errorCount = 0;
+            for (const v of Object.values(rawErrors)) {
+                if (v !== undefined && v !== null && v !== '') {
+                    errorCount += 1;
+                }
+            }
+            return {
+                fieldCount: Object.keys(liveState?.values || {}).length,
+                errorCount,
+            };
+        },
+        actions: {
+            reset: {
+                description: 'Reset form fields',
+                execute: () => {
+                    if (this.props.disabled) {
+                        throw new Error('Form is disabled');
+                    }
+                    this.formApi.reset();
+                },
+            },
+        },
+    });
 }
 
 export default Form;

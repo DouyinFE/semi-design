@@ -102,7 +102,7 @@ class TagInputFoundation extends BaseFoundation<TagInputAdapter> {
         for (; index < inputArr.length; index++) {
             if (inputArr[index].length > maxLength) {
                 allowChange = false;
-                isFunction(onInputExceed) && onInputExceed(value);
+                this.notifyInputExceed(value);
                 break;
             }
         }
@@ -142,7 +142,7 @@ class TagInputFoundation extends BaseFoundation<TagInputAdapter> {
                     // When the input length exceeds maxLength
                     if (valueArr[i].length > maxLength) {
                         allowChange = false;
-                        isFunction(onInputExceed) && onInputExceed(value);
+                        this.notifyInputExceed(value);
                         break;
                     }
                 }
@@ -200,7 +200,7 @@ class TagInputFoundation extends BaseFoundation<TagInputAdapter> {
         });
         let newTagList = tagsArray.concat(addTags);
         if (isNumber(max) && newTagList.length > max) {
-            isFunction(onExceed) && onExceed(newTagList);
+            this.notifyExceed(newTagList);
             newTagList = newTagList.slice(0, max);
             addTags = addTags.slice(0, max - tagsArray.length);
         }
@@ -293,25 +293,49 @@ class TagInputFoundation extends BaseFoundation<TagInputAdapter> {
             e.preventDefault();
         }
     }
+    notifyInputExceed(value: string) {
+        const { onInputExceed } = this.getProps();
+        isFunction(onInputExceed) && onInputExceed(value);
+    }
+
+    notifyExceed(tags: string[]) {
+        const { onExceed } = this.getProps();
+        isFunction(onExceed) && onExceed(tags);
+    }
+
+    _commitTags(newTagList: string[], clearInput = false) {
+        if (!this._isControlledComponent()) {
+            this._adapter.setTagsArray(newTagList);
+        }
+        if (clearInput) {
+            this._adapter.setInputValue('');
+        }
+        this._adapter.notifyTagChange(newTagList);
+    }
+
+    addTags(tags: string[]) {
+        const { tagsArray } = this._adapter.getStates();
+        const next = tagsArray.concat(tags);
+        this._onAdd(next, tags, true);
+    }
+
+    setTags(nextTags: string[]) {
+        this._commitTags(nextTags, true);
+    }
+
     /**
      * handler of delete tag
      */
     _onRemove(newTagList: string[], removedTags: string, index: number) {
-        if (!this._isControlledComponent()) {
-            this._adapter.setTagsArray(newTagList);
-        }
-        this._adapter.notifyTagChange(newTagList);
+        this._commitTags(newTagList);
         this._adapter.notifyTagRemove(removedTags, index);
     }
 
     /**
      * handler of add tag
      */
-    _onAdd(newTagList: string[], addTags: string[]) {
-        if (!this._isControlledComponent()) {
-            this._adapter.setTagsArray(newTagList);
-        }
-        this._adapter.notifyTagChange(newTagList);
+    _onAdd(newTagList: string[], addTags: string[], clearInput = false) {
+        this._commitTags(newTagList, clearInput);
         this._adapter.notifyTagAdd(addTags);
     }
 
@@ -327,10 +351,7 @@ class TagInputFoundation extends BaseFoundation<TagInputAdapter> {
         const { oldIndex, newIndex } = callbackProps;
         const { tagsArray } = this.getStates();
         const newTagsArray = arrayMove(tagsArray, oldIndex, newIndex);
-        if (!this._isControlledComponent()) {
-            this._adapter.setTagsArray(newTagsArray);
-        } 
-        this._adapter.notifyTagChange(newTagsArray);
+        this._commitTags(newTagsArray);
     }
 }
 
