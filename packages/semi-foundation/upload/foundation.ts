@@ -505,6 +505,10 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
             }
         }
         currentFileList = currentFileList.map(file => {
+            // Transform first: transformFile may return a new File, which needs its own uid and size check
+            if (transformFile) {
+                file = transformFile(file);
+            }
             if (!file.uid) {
                 file.uid = getUuidv4();
             }
@@ -513,10 +517,6 @@ class UploadFoundation<P = Record<string, any>, S = Record<string, any>> extends
                 file._sizeInvalid = true;
                 file.status = FILE_STATUS_VALID_FAIL;
                 this._adapter.notifySizeError(file, fileList);
-            }
-
-            if (transformFile) {
-                file = transformFile(file);
             }
             return file;
         });
