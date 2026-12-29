@@ -785,7 +785,8 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
             return data.map(record => {
                 const key = typeof rowKey === 'function' ? rowKey(record) : get(record, rowKey);
                 const children = get(record, childrenRecordName);
-                const node: any = { key, ...record };
+                // The row key wins over a record field that is also called `key`
+                const node: any = { ...record, key };
                 if (Array.isArray(children) && children.length) {
                     node.children = convertToTreeData(children);
                 }
@@ -805,24 +806,25 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
      * @param checkedKeys 
      * @param halfCheckedKeys 
      */
-    calcCheckedKeysForSelect(realKey: BaseRowKeyType, selected: boolean, checkedKeys: Set<string>, halfCheckedKeys: Set<string>) {
+    calcCheckedKeysForSelect(realKey: BaseRowKeyType, selected: boolean, checkedKeys: Set<any>, halfCheckedKeys: Set<any>) {
         const keyEntities = this._adapter.getKeyEntities();
-        const keyStr = String(realKey);
+        // Keep the original key type: entities hold the raw keys, and rows are matched by them
+        const key = realKey as string;
         
         // If keyEntities doesn't contain this key, handle it as a simple add/remove
-        if (!keyEntities || !keyEntities[keyStr]) {
+        if (!keyEntities || !keyEntities[key]) {
             if (selected) {
-                checkedKeys.add(keyStr);
+                checkedKeys.add(key);
             } else {
-                checkedKeys.delete(keyStr);
+                checkedKeys.delete(key);
             }
             return { checkedKeys, halfCheckedKeys };
         }
         
         if (selected) {
-            return calcCheckedKeysForChecked(keyStr, keyEntities, checkedKeys, halfCheckedKeys);
+            return calcCheckedKeysForChecked(key, keyEntities, checkedKeys, halfCheckedKeys);
         } else {
-            return calcCheckedKeysForUnchecked(keyStr, keyEntities, checkedKeys, halfCheckedKeys);
+            return calcCheckedKeysForUnchecked(key, keyEntities, checkedKeys, halfCheckedKeys);
         }
     }
 
@@ -838,13 +840,11 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
 
             if (checkRelation === 'related') {
                 // When checkRelation is 'related', use tree selection logic
-                const keyEntities = this._adapter.getKeyEntities();
-                // Convert keys to strings for tree utility functions
-                const checkedKeysSet = new Set(selectedRowKeys.map(key => String(key)));
-                const halfCheckedKeysSet = new Set(halfCheckedRowKeys.map(key => String(key)));
+                const checkedKeysSet = new Set(selectedRowKeys);
+                const halfCheckedKeysSet = new Set(halfCheckedRowKeys);
                 
                 const { checkedKeys, halfCheckedKeys } = this.calcCheckedKeysForSelect(
-                    String(realKey), 
+                    realKey,
                     selected, 
                     checkedKeysSet, 
                     halfCheckedKeysSet
@@ -907,17 +907,15 @@ class TableFoundation<RecordType> extends BaseFoundation<TableAdapter<RecordType
                 // When checkRelation is 'related', use tree selection logic
                 const keyEntities = this._adapter.getKeyEntities();
                 const halfCheckedRowKeys = [...(this._adapter.getHalfCheckedRowKeys() || [])];
-                // Convert keys to strings for tree utility functions
-                let checkedKeysSet = new Set(selectedRowKeys.map(key => String(key)));
-                let halfCheckedKeysSet = new Set(halfCheckedRowKeys.map(key => String(key)));
+                let checkedKeysSet: Set<any> = new Set(selectedRowKeys);
+                let halfCheckedKeysSet: Set<any> = new Set(halfCheckedRowKeys);
                 
                 if (selected) {
                     // Select all: add all non-disabled keys
                     const keysToAdd = allRowKeys.filter(key => !disabledRowKeysSet.has(key));
                     for (const key of keysToAdd) {
-                        const keyStr = String(key);
-                        if (!checkedKeysSet.has(keyStr) && keyEntities && keyEntities[keyStr]) {
-                            const result = calcCheckedKeysForChecked(keyStr, keyEntities, checkedKeysSet, halfCheckedKeysSet);
+                        if (!checkedKeysSet.has(key) && keyEntities && keyEntities[key]) {
+                            const result = calcCheckedKeysForChecked(key as string, keyEntities, checkedKeysSet, halfCheckedKeysSet);
                             checkedKeysSet = result.checkedKeys;
                             halfCheckedKeysSet = result.halfCheckedKeys;
                         }
