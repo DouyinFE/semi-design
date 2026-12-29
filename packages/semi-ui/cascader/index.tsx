@@ -390,7 +390,7 @@ class Cascader extends BaseComponent<CascaderProps, CascaderState> {
             toggleHovering: bool => {
                 this.setState({ isHovering: bool });
             },
-            notifyLoadData: (selectedOpt, callback) => {
+            notifyLoadData: (selectedOpt, callback, onFail) => {
                 const { loadData } = this.props;
                 if (loadData) {
                     new Promise<void>(resolve => {
@@ -408,6 +408,9 @@ class Cascader extends BaseComponent<CascaderProps, CascaderState> {
                                 this.setState({ loading: false });
                                 resolve();
                             })
+                        }, error => {
+                            onFail && onFail();
+                            throw error;
                         });
                     });
                 }
