@@ -408,6 +408,13 @@ class Anchor extends BaseComponent<AnchorProps, AnchorState> {
         actions: {
             scrollTo: {
                 description: 'Scroll to an anchor target by href',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        href: { type: 'string' as const },
+                        link: { type: 'string' as const },
+                    },
+                },
                 execute: (params?: Record<string, any>) => {
                     const href = String(params?.href ?? params?.link ?? '').trim();
                     if (!href) {

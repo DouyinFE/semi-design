@@ -17,8 +17,11 @@ export function isAgentSecretProp(value: unknown): boolean {
  * Builds a minimal safe synthetic event fallback for Semi Foundation handlers
  * that expect an event object with stopPropagation/preventDefault/target.
  */
-export function createSyntheticAgentEvent(target?: Element | null): any {
-    const resolvedTarget = target ?? undefined;
+export function createSyntheticAgentEvent(
+    target?: Element | null,
+    targetProps?: Record<string, unknown>
+): any {
+    const resolvedTarget = targetProps ? { ...targetProps } : (target ?? undefined);
     return {
         target: resolvedTarget,
         currentTarget: resolvedTarget,
@@ -26,12 +29,38 @@ export function createSyntheticAgentEvent(target?: Element | null): any {
         stopPropagation: () => {},
         persist: () => {},
         nativeEvent: {
-            target: resolvedTarget,
+            target: target ?? resolvedTarget,
             preventDefault: () => {},
             stopPropagation: () => {},
             stopImmediatePropagation: () => {},
         },
     };
+}
+
+/**
+ * Parses an ISO date or timestamp string for Agent date actions.
+ * Pure calendar dates ("YYYY-MM-DD") are constructed in local time so negative UTC
+ * offsets do not shift them backward by a day, and calendar rollovers are rejected.
+ */
+export function parseAgentDate(raw: string): Date | null {
+    const trimmed = raw.trim();
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+    if (dateOnlyMatch) {
+        const year = Number(dateOnlyMatch[1]);
+        const month = Number(dateOnlyMatch[2]);
+        const day = Number(dateOnlyMatch[3]);
+        const localDate = new Date(year, month - 1, day);
+        if (
+            localDate.getFullYear() !== year ||
+            localDate.getMonth() !== month - 1 ||
+            localDate.getDate() !== day
+        ) {
+            return null;
+        }
+        return localDate;
+    }
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, parseAgentDate } from '../_utils/agent';
 import type { EventObject } from '@douyinfe/semi-foundation/calendar/foundation';
 
 interface CalendarAgentBridgeProps {
@@ -44,9 +44,20 @@ export function CalendarAgentBridge({
                 ? {
                     clickDate: {
                         description: 'Trigger calendar date click handler with an ISO date string',
+                        inputSchema: {
+                            type: 'object' as const,
+                            properties: {
+                                date: {
+                                    type: 'string' as const,
+                                    description: 'ISO date string (e.g. YYYY-MM-DD)',
+                                },
+                            },
+                        },
                         execute: (params?: Record<string, any>) => {
-                            const targetDate = params?.date ? new Date(String(params.date)) : (displayValue || new Date());
-                            if (Number.isNaN(targetDate.getTime())) {
+                            const targetDate = params?.date
+                                ? parseAgentDate(String(params.date))
+                                : (displayValue || new Date());
+                            if (!targetDate || Number.isNaN(targetDate.getTime())) {
                                 throw new Error(`Invalid calendar date: ${String(params?.date)}`);
                             }
                             onClick(createSyntheticAgentEvent(getElement()) as any, targetDate);

@@ -150,6 +150,9 @@ export default class NavItem extends BaseComponent<NavItemProps, NavItemState> {
 
     setItemRef = (ref: HTMLLIElement) => {
         // console.log('Item - setItemRef()', ref);
+        if (!this.props.isSubNav && this.props.itemKey !== undefined) {
+            this.context.registerAgentItemElement?.(this.props.itemKey, ref);
+        }
         this.props.forwardRef && this.props.forwardRef(ref);
     };
 

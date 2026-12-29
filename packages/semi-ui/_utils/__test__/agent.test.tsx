@@ -2,22 +2,30 @@ import React, { useState } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { createTools } from '@ui-connect/core/bridge';
 import {
+    AutoComplete,
     Button,
+    Calendar,
+    Carousel,
     Cascader,
     Checkbox,
     CheckboxGroup,
+    Col,
+    ColorPicker,
     DatePicker,
     Descriptions,
     Dropdown,
     Form,
+    ImagePreview,
     Input,
     InputNumber,
     List,
     Modal,
+    Nav,
     Popconfirm,
     Radio,
     RadioGroup,
     Rating,
+    Row,
     Select,
     SideSheet,
     Slider,
@@ -31,6 +39,7 @@ import {
     Transfer,
     Tree,
     TreeSelect,
+    Upload,
 } from '../../index';
 
 interface SnapshotNode {
@@ -1011,54 +1020,15 @@ describe('Semi UI @ui-connect/core agent contract', () => {
         const bridge = createBridgeHelpers();
         try {
             render(
-                <div>
-                    <RadioGroup aria-label="Plan" defaultValue="free">
-                        <Radio value="free">Free</Radio>
-                        <Radio value="pro" disabled>Pro</Radio>
-                    </RadioGroup>
-                    <CheckboxGroup
-                        aria-label="Features"
-                        defaultValue={['a']}
-                        options={[
-                            { label: 'Alpha', value: 'a' },
-                            { label: 'Locked', value: 'b', disabled: true },
-                        ]}
-                    />
-                    <Slider
-                        aria-label="Volume"
-                        min={0}
-                        max={100}
-                        step={10}
-                        defaultValue={20}
-                        onChange={val => { sliderValues.push(Number(val)); }}
-                    />
-                    <TagInput
-                        aria-label="Tags"
-                        max={2}
-                        maxLength={5}
-                        allowDuplicates={false}
-                        defaultValue={['one']}
-                        onExceed={list => { tagExceeds.push(list); }}
-                        onInputExceed={val => { tagInputExceeds.push(val); }}
-                    />
-                    <SideSheet
-                        visible
-                        title="Locked Drawer"
-                        closable={false}
-                        maskClosable={false}
-                        motion={false}
-                    >
-                        <div>Drawer body</div>
-                    </SideSheet>
-                    <Rating aria-label="Score" defaultValue={3} allowClear={false} />
-                    <Tree
-                        aria-label="Org Tree"
-                        treeData={[
-                            { key: 'n1', value: 'eng', label: 'Engineering' },
-                            { key: 'n2', value: 'sec', label: 'Security', disabled: true },
-                        ]}
-                    />
-                </div>
+                <SideSheet
+                    visible
+                    title="Locked Drawer"
+                    closable={false}
+                    maskClosable={false}
+                    motion={false}
+                >
+                    <div>Drawer body</div>
+                </SideSheet>
             );
 
             const snap = await bridge.snapshot();
@@ -1072,7 +1042,6 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             }
             await expect(bridge.act(sideSheet.ref, 'close')).rejects.toThrow();
 
-            // Close SideSheet (unmount modal overlay) before interacting with background controls.
             cleanup();
 
             render(
@@ -1452,10 +1421,10 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             const multiTree = all.find(n => n.type === 'tree-select' && n.label === 'Multi Tree');
             const multiCascader = all.find(n => n.type === 'cascader' && n.label === 'Multi Cascader');
 
-            expect(multiTree?.actions).toContain('toggle');
-            expect(multiTree?.actions).not.toContain('setValue');
-            expect(multiCascader?.actions).toContain('toggle');
-            expect(multiCascader?.actions).not.toContain('setValue');
+            expect(multiTree?.actions.some(a => a.startsWith('toggle'))).toBe(true);
+            expect(multiTree?.actions.some(a => a.startsWith('setValue'))).toBe(false);
+            expect(multiCascader?.actions.some(a => a.startsWith('toggle'))).toBe(true);
+            expect(multiCascader?.actions.some(a => a.startsWith('setValue'))).toBe(false);
             if (!multiTree || !multiCascader) {
                 throw new Error('Expected controlled multiple TreeSelect and Cascader');
             }
@@ -1720,6 +1689,266 @@ describe('Semi UI @ui-connect/core agent contract', () => {
             const pickBoth = await bridge.act(remoteSelect.ref, 'setValue', { value: ['u-alice', 'Bob Wu'] });
             expect(pickBoth.ok).toBe(true);
             expect(remoteSelected).toEqual([['u-alice'], ['u-alice', 'u-bob']]);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('commits InputNumber atomically without fake blur, batches Transfer atomically, and passes full synthetic events for Input/TextArea/Switch', async () => {
+        const uncNumChanges: unknown[] = [];
+        const ctlNumChanges: unknown[] = [];
+        const transferChanges: unknown[] = [];
+        const transferSelects: string[] = [];
+        const transferDeselects: string[] = [];
+        let blurCount = 0;
+        let eventMethodsCalled = 0;
+        const onEventChange = (_v: unknown, e: any) => {
+            e.stopPropagation();
+            e.preventDefault();
+            eventMethodsCalled += 1;
+        };
+
+        function AtomicControlsFixture() {
+            const [numVal, setNumVal] = useState<number | string>(5);
+            const [transferVal, setTransferVal] = useState<string[]>([]);
+            return (
+                <div>
+                    <InputNumber
+                        aria-label="Uncontrolled Max"
+                        defaultValue={5}
+                        max={10}
+                        onChange={(v, e) => { e?.stopPropagation?.(); e?.preventDefault?.(); uncNumChanges.push(v); }}
+                        onBlur={() => { blurCount += 1; }}
+                    />
+                    <InputNumber
+                        aria-label="Controlled Max"
+                        value={numVal}
+                        max={10}
+                        onChange={(v, e) => { e?.stopPropagation?.(); e?.preventDefault?.(); ctlNumChanges.push(v); setNumVal(v); }}
+                        onBlur={() => { blurCount += 1; }}
+                    />
+                    <Transfer
+                        dataSource={[
+                            { key: 'a', value: 'a', label: 'Alpha' },
+                            { key: 'b', value: 'b', label: 'Beta' },
+                            { key: 'c', value: 'c', label: 'Gamma', disabled: true },
+                            { key: 7 as any, value: 'seven', label: 'Seven' },
+                        ]}
+                        value={transferVal}
+                        onSelect={item => { transferSelects.push(String(item.key)); }}
+                        onDeselect={item => { transferDeselects.push(String(item.key)); }}
+                        onChange={vals => { transferChanges.push(vals); setTransferVal(vals as string[]); }}
+                    />
+                    <Input aria-label="Event Input" defaultValue="init" onChange={onEventChange} />
+                    <TextArea aria-label="Event TextArea" defaultValue="init" onChange={onEventChange} />
+                    <Switch aria-label="Event Switch" defaultChecked={false} onChange={onEventChange} />
+                </div>
+            );
+        }
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(<AtomicControlsFixture />);
+            const all = flattenNodes((await bridge.snapshot()).components);
+            const getRef = (type: string, label?: string) => {
+                const node = all.find(n => n.type === type && (label === undefined || n.label === label));
+                if (!node) throw new Error(`Missing ${type}${label ? ` (${label})` : ''}`);
+                return node.ref;
+            };
+
+            // InputNumber clamps to max=10 in one commit without firing a fake onBlur.
+            expect((await bridge.act(getRef('input-number', 'Uncontrolled Max'), 'setValue', { value: 99 })).ok).toBe(true);
+            expect((await bridge.act(getRef('input-number', 'Controlled Max'), 'setValue', { value: 99 })).ok).toBe(true);
+            expect(uncNumChanges).toEqual([10]);
+            expect(ctlNumChanges).toEqual([10]);
+            expect(blurCount).toBe(0);
+
+            // Transfer rejects invalid batch with zero partial write, and batches select/deselect + numeric key atomically.
+            const transferRef = getRef('transfer');
+            await expect(bridge.act(transferRef, 'select', { values: ['a', 'missing'] })).rejects.toThrow(/not found/i);
+            expect(transferChanges).toEqual([]);
+            expect(transferSelects).toEqual([]);
+
+            expect((await bridge.act(transferRef, 'select', { values: ['a', 'b'] })).ok).toBe(true);
+            expect(transferChanges).toEqual([['a', 'b']]);
+            expect(transferSelects).toEqual(['a', 'b']);
+
+            expect((await bridge.act(transferRef, 'deselect', { values: ['a', 'b'] })).ok).toBe(true);
+            expect(transferChanges).toEqual([['a', 'b'], []]);
+            expect(transferDeselects).toEqual(['a', 'b']);
+
+            expect((await bridge.act(transferRef, 'select', { key: 7 })).ok).toBe(true);
+            expect((await bridge.act(transferRef, 'deselect', { key: 7 })).ok).toBe(true);
+
+            // Input / TextArea / Switch pass full synthetic events.
+            expect((await bridge.act(getRef('input', 'Event Input'), 'setValue', { value: 'hello' })).ok).toBe(true);
+            expect((await bridge.act(getRef('textarea', 'Event TextArea'), 'setValue', { value: 'world' })).ok).toBe(true);
+            const switchRef = getRef('switch', 'Event Switch');
+            expect((await bridge.act(switchRef, 'toggle')).ok).toBe(true);
+            expect((await bridge.act(switchRef, 'setChecked', { checked: false })).ok).toBe(true);
+            expect(eventMethodsCalled).toBe(4);
+        } finally {
+            bridge.dispose();
+        }
+    });
+
+    it('handles Navigation links & Portal submenus, local date-only parsing, nested groups, Tree keyMaps, AutoComplete disambiguation, ColorPicker custom triggers, inputSchemas, and ImagePreview bounds', async () => {
+        const navSelects: unknown[] = [];
+        const navClicks: unknown[] = [];
+        const portalSelects: unknown[] = [];
+        const portalNavClicks: unknown[] = [];
+        const customFormatDates: unknown[] = [];
+        const calendarClicks: Date[] = [];
+        const nestedCheckValues: unknown[] = [];
+        const nestedRadioValues: unknown[] = [];
+        const expandedTreeKeys: unknown[] = [];
+        const selectedTreeKeys: unknown[] = [];
+        const autoCompleteSelections: unknown[] = [];
+        const pickedColors: string[] = [];
+        let itemClickCount = 0;
+        let anchorClickCount = 0;
+        let portalItemClicks = 0;
+
+        const bridge = createBridgeHelpers();
+        try {
+            render(
+                <div>
+                    <Nav aria-label="Primary Nav" onSelect={d => { navSelects.push(d.selectedKeys); }} onClick={d => { navClicks.push(d.itemKey); }}>
+                        <Nav.Item
+                            itemKey="docs"
+                            text="Docs"
+                            link="#docs"
+                            linkOptions={{
+                                className: 'custom-nav-link',
+                                onClick: (e: React.MouseEvent) => { e.preventDefault(); anchorClickCount += 1; },
+                            }}
+                            onClick={() => { itemClickCount += 1; }}
+                        />
+                        <Nav.Sub itemKey="sub" text="More"><Nav.Item itemKey="hidden-child" text="Hidden Child" /></Nav.Sub>
+                    </Nav>
+                    <Nav
+                        aria-label="Horizontal Nav"
+                        mode="horizontal"
+                        onSelect={d => { portalSelects.push({ keys: d.selectedKeys, count: d.selectedItems.length }); }}
+                        onClick={d => { portalNavClicks.push(d.itemKey); }}
+                    >
+                        <Nav.Sub itemKey="h-sub" text="Sub" dropdownProps={{ trigger: 'custom', visible: true, motion: false }}>
+                            <Nav.Item itemKey="h-child" text="Portal Child" onClick={() => { portalItemClicks += 1; }} />
+                        </Nav.Sub>
+                    </Nav>
+                    <DatePicker aria-label="US Date" format="MM/dd/yyyy" onChange={(_d, s) => { customFormatDates.push(s); }} />
+                    <Calendar mode="month" displayValue={new Date(2026, 0, 10)} onClick={(_e, d) => { calendarClicks.push(d); }} />
+                    <CheckboxGroup aria-label="Grid Checks" onChange={v => { nestedCheckValues.push(v); }}>
+                        <Row><Col span={12}><Checkbox value="a">Alpha</Checkbox></Col><Col span={12}><Checkbox value="b">Beta</Checkbox></Col></Row>
+                    </CheckboxGroup>
+                    <RadioGroup aria-label="Grid Radios" onChange={e => { nestedRadioValues.push(e.target.value); }}>
+                        <Row><Col span={12}><Radio value="r1">Option 1</Radio></Col><Col span={12}><Radio value="r2">Option 2</Radio></Col></Row>
+                    </RadioGroup>
+                    <Tree
+                        aria-label="Mapped Tree"
+                        keyMaps={{ key: 'id', value: 'code', label: 'title', children: 'nodes', disabled: 'locked' }}
+                        onExpand={k => { expandedTreeKeys.push(k); }}
+                        onSelect={k => { selectedTreeKeys.push(k); }}
+                        treeData={[{
+                            id: 'p1',
+                            code: 'parent-code',
+                            title: 'Parent Node',
+                            nodes: [
+                                { id: 'c1', code: 'child-code', title: 'Child Node', locked: false, disabled: true },
+                                { id: 'c2', code: 'locked-code', title: 'Locked Node', locked: true },
+                            ],
+                        } as any]}
+                    />
+                    <AutoComplete
+                        aria-label="Disambiguate AC"
+                        data={[{ value: 'first', label: 'second' }, { value: 'second', label: 'other' }]}
+                        onSelect={v => { autoCompleteSelections.push(v); }}
+                    />
+                    <ColorPicker usePopover onChange={v => { pickedColors.push(v.hex); }}><Button>Pick Color</Button></ColorPicker>
+                    <Carousel><div>Slide 1</div><div>Slide 2</div></Carousel>
+                    <Upload action="/upload" defaultFileList={[{ uid: 'u1', name: 'doc.pdf', status: 'success' }]} />
+                </div>
+            );
+
+            const all = flattenNodes((await bridge.snapshot()).components);
+            const getRef = (type: string, label?: string) => {
+                const node = all.find(n => n.type === type && (label === undefined || n.label === label));
+                if (!node) throw new Error(`Missing ${type}${label ? ` (${label})` : ''}`);
+                return node.ref;
+            };
+
+            // Navigation clicks inner <a> (even with custom linkOptions.className), rejects unmounted submenus, and clicks mounted Portal submenus.
+            const navRef = getRef('nav', 'Primary Nav');
+            expect((await bridge.act(navRef, 'select', { item: 'docs' })).ok).toBe(true);
+            expect({ anchorClickCount, itemClickCount, navClicks, navSelects }).toEqual({
+                anchorClickCount: 1, itemClickCount: 1, navClicks: ['docs'], navSelects: [['docs']],
+            });
+            await expect(bridge.act(navRef, 'select', { item: 'hidden-child' })).rejects.toThrow(/not currently mounted/i);
+
+            expect((await bridge.act(getRef('nav', 'Horizontal Nav'), 'select', { item: 'h-child' })).ok).toBe(true);
+            expect({ portalSelects, portalNavClicks, portalItemClicks }).toEqual({
+                portalSelects: [{ keys: ['h-child'], count: 1 }], portalNavClicks: ['h-child'], portalItemClicks: 1,
+            });
+
+            // DatePicker custom format and Calendar preserve local date for YYYY-MM-DD and reject invalid calendar rollovers.
+            expect((await bridge.act(getRef('date-picker', 'US Date'), 'setValue', { value: '2026-01-02' })).ok).toBe(true);
+            expect(customFormatDates).toEqual(['01/02/2026']);
+            const calRef = getRef('calendar');
+            expect((await bridge.act(calRef, 'clickDate', { date: '2026-01-02' })).ok).toBe(true);
+            expect([calendarClicks[0]?.getFullYear(), calendarClicks[0]?.getMonth(), calendarClicks[0]?.getDate()]).toEqual([2026, 0, 2]);
+            await expect(bridge.act(calRef, 'clickDate', { date: '2026-02-30' })).rejects.toThrow(/Invalid calendar date/i);
+
+            // Nested CheckboxGroup & RadioGroup discover options inside Row/Col.
+            expect((await bridge.act(getRef('checkbox-group', 'Grid Checks'), 'setValue', { value: ['Alpha', 'b'] })).ok).toBe(true);
+            expect(nestedCheckValues).toEqual([['a', 'b']]);
+            expect((await bridge.act(getRef('radio-group', 'Grid Radios'), 'setValue', { value: 'Option 2' })).ok).toBe(true);
+            expect(nestedRadioValues).toEqual(['r2']);
+
+            // Tree honors keyMaps for value, label, children (expand), and disabled override.
+            const treeRef = getRef('tree', 'Mapped Tree');
+            const treeDetail = await bridge.query({ ref: treeRef });
+            expect(treeDetail.components[0]?.items).toEqual(expect.arrayContaining([
+                expect.objectContaining({ key: 'p1', value: 'parent-code', label: 'Parent Node' }),
+                expect.objectContaining({ key: 'c2', value: 'locked-code', label: 'Locked Node', disabled: true }),
+            ]));
+            expect((await bridge.act(treeRef, 'expand', { value: 'parent-code' })).ok).toBe(true);
+            expect(expandedTreeKeys).toEqual([['p1']]);
+            expect((await bridge.act(treeRef, 'select', { value: 'Child Node' })).ok).toBe(true);
+            expect(selectedTreeKeys).toEqual(['c1']);
+            await expect(bridge.act(treeRef, 'select', { value: 'locked-code' })).rejects.toThrow(/disabled/i);
+
+            // AutoComplete prefers exact value match over earlier label collision.
+            expect((await bridge.act(getRef('auto-complete', 'Disambiguate AC'), 'setValue', { value: 'second' })).ok).toBe(true);
+            expect(autoCompleteSelections).toEqual(['second']);
+
+            // Closed ColorPicker with custom children is registered and accepts setColor.
+            const cpRef = getRef('color-picker');
+            expect((await bridge.act(cpRef, 'setColor', { color: '#ff0000' })).ok).toBe(true);
+            expect(pickedColors[pickedColors.length - 1]?.toLowerCase()).toBe('#ff0000');
+
+            // inputSchema is exposed on newly annotated actions.
+            for (const [ref, action, prop] of [
+                [cpRef, 'setColor', 'color'],
+                [calRef, 'clickDate', 'date'],
+                [getRef('carousel'), 'goTo', 'index'],
+                [getRef('upload'), 'removeFile', 'uid'],
+            ] as const) {
+                const detail = await bridge.query({ ref });
+                expect((detail.components[0]?.actions as any)?.[action]?.inputSchema?.properties?.[prop]).toBeDefined();
+            }
+
+            // ImagePreview exposes prev/next strictly within valid bounds (first, last, empty).
+            for (const { src, currentIndex, hasPrev, hasNext } of [
+                { src: ['a.png', 'b.png'], currentIndex: 0, hasPrev: false, hasNext: true },
+                { src: ['a.png', 'b.png'], currentIndex: 1, hasPrev: true, hasNext: false },
+                { src: [] as string[], currentIndex: 0, hasPrev: false, hasNext: false },
+            ]) {
+                cleanup();
+                render(<ImagePreview visible src={src} currentIndex={currentIndex} />);
+                const preview = flattenNodes((await bridge.snapshot()).components).find(n => n.type === 'image-preview');
+                expect(preview?.actions.includes('prev')).toBe(hasPrev);
+                expect(preview?.actions.includes('next')).toBe(hasNext);
+            }
         } finally {
             bridge.dispose();
         }

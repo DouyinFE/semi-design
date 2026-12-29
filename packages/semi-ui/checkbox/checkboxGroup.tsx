@@ -225,16 +225,32 @@ class CheckboxGroup extends BaseComponent<CheckboxGroupProps, CheckboxGroupState
             });
         }
         const items: Array<{ value: unknown; label: string; disabled?: boolean }> = [];
-        React.Children.forEach(children, child => {
-            if (React.isValidElement(child) && 'value' in (child.props as Record<string, unknown>)) {
+        const walk = (nodes: React.ReactNode): void => {
+            React.Children.forEach(nodes, child => {
+                if (!React.isValidElement(child)) {
+                    return;
+                }
                 const p = child.props as { value?: unknown; children?: React.ReactNode; disabled?: boolean };
-                items.push({
-                    value: p.value,
-                    label: extractAgentText(p.children) ?? String(p.value ?? ''),
-                    ...(p.disabled ? { disabled: true } : {}),
-                });
-            }
-        });
+                const innerType = (child.type as any)?.type ?? child.type;
+                const isCheckbox =
+                    child.type === Checkbox ||
+                    innerType === Checkbox ||
+                    (child.type as any)?.elementType === 'Checkbox' ||
+                    innerType?.elementType === 'Checkbox';
+                if (isCheckbox && 'value' in p) {
+                    items.push({
+                        value: p.value,
+                        label: extractAgentText(p.children) ?? String(p.value ?? ''),
+                        ...(p.disabled ? { disabled: true } : {}),
+                    });
+                    return;
+                }
+                if (p?.children) {
+                    walk(p.children);
+                }
+            });
+        };
+        walk(children);
         return items;
     };
 

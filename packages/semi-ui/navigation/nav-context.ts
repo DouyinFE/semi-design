@@ -24,7 +24,8 @@ export interface NavContextType {
     renderWrapper?: NavProps['renderWrapper'];
     getPopupContainer?: DropdownProps['getPopupContainer'];
     tooltipShowDelay?: number;
-    tooltipHideDelay?: number
+    tooltipHideDelay?: number;
+    registerAgentItemElement?: (itemKey: ItemKey, el: HTMLLIElement | null) => void
 }
 
 const NavContext = React.createContext<NavContextType>({

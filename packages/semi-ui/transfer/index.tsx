@@ -944,6 +944,51 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
             return matched;
         };
 
+        // Validate all targets against a single snapshot before mutating state so batch
+        // operations stay atomic under React 18 batching and controlled mode.
+        const applySelectionBatch = (params: Record<string, any> | undefined, mode: 'select' | 'deselect') => {
+            if (this.props.disabled) {
+                throw new Error('Transfer is disabled');
+            }
+            const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
+            const targets = Array.isArray(raw) ? raw : [raw];
+            const resolved: DataItem[] = [];
+            for (const target of targets) {
+                const item = resolveItem(target);
+                if (item.disabled) {
+                    throw new Error(`Transfer item is disabled: ${String(target)}`);
+                }
+                resolved.push(item);
+            }
+            const nextSelected = new Map(this.state.selectedItems);
+            const changedItems: DataItem[] = [];
+            for (const item of resolved) {
+                const isSelected = nextSelected.has(item.key);
+                if (mode === 'select' && !isSelected) {
+                    nextSelected.set(item.key, item);
+                    changedItems.push(item);
+                } else if (mode === 'deselect' && isSelected) {
+                    nextSelected.delete(item.key);
+                    changedItems.push(item);
+                }
+            }
+            if (changedItems.length === 0) {
+                return;
+            }
+            for (const item of changedItems) {
+                const changedItem = (this.foundation as any)._injectFullPath(item);
+                if (mode === 'select') {
+                    this.adapter.notifySelect(changedItem);
+                } else {
+                    this.adapter.notifyDeselect(changedItem);
+                }
+            }
+            if (!(this.foundation as any)._isControlledComponent()) {
+                this.adapter.updateSelected(nextSelected);
+            }
+            (this.foundation as any)._notifyChange(nextSelected);
+        };
+
         return {
             type: 'transfer',
             getElement: () => this.rootRef.current,
@@ -969,44 +1014,45 @@ class Transfer extends BaseComponent<TransferProps, TransferState> {
             actions: {
                 select: {
                     description: 'Select item(s) by key, value, or label',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            values: { type: 'array' as const },
+                            keys: { type: 'array' as const },
+                            value: { type: ['string', 'number'] as const },
+                            key: { type: ['string', 'number'] as const },
+                            label: { type: 'string' as const },
+                        },
+                    },
                     execute: (params?: Record<string, any>) => {
-                        if (this.props.disabled) {
-                            throw new Error('Transfer is disabled');
-                        }
-                        const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
-                        const targets = Array.isArray(raw) ? raw : [raw];
-                        for (const target of targets) {
-                            const item = resolveItem(target);
-                            if (item.disabled) {
-                                throw new Error(`Transfer item is disabled: ${String(target)}`);
-                            }
-                            if (!this.state.selectedItems.has(item.key)) {
-                                this.foundation.handleSelectOrRemove(item);
-                            }
-                        }
+                        applySelectionBatch(params, 'select');
                     },
                 },
                 deselect: {
                     description: 'Deselect item(s) by key, value, or label',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            values: { type: 'array' as const },
+                            keys: { type: 'array' as const },
+                            value: { type: ['string', 'number'] as const },
+                            key: { type: ['string', 'number'] as const },
+                            label: { type: 'string' as const },
+                        },
+                    },
                     execute: (params?: Record<string, any>) => {
-                        if (this.props.disabled) {
-                            throw new Error('Transfer is disabled');
-                        }
-                        const raw = params?.values ?? params?.keys ?? (params?.value ?? params?.key ?? params?.label);
-                        const targets = Array.isArray(raw) ? raw : [raw];
-                        for (const target of targets) {
-                            const item = resolveItem(target);
-                            if (item.disabled) {
-                                throw new Error(`Transfer item is disabled: ${String(target)}`);
-                            }
-                            if (this.state.selectedItems.has(item.key)) {
-                                this.foundation.handleSelectOrRemove(item);
-                            }
-                        }
+                        applySelectionBatch(params, 'deselect');
                     },
                 },
                 setValue: {
                     description: 'Replace selected values with the given array',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            values: { type: 'array' as const },
+                            value: { type: 'array' as const },
+                        },
+                    },
                     execute: (params?: Record<string, any>) => {
                         if (this.props.disabled) {
                             throw new Error('Transfer is disabled');

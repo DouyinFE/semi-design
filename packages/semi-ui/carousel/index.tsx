@@ -337,6 +337,13 @@ class Carousel extends BaseComponent<CarouselProps, CarouselState> {
         actions: {
             goTo: {
                 description: 'Jump to slide by 0-based index',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        index: { type: 'number' as const, minimum: 0 },
+                    },
+                    required: ['index'],
+                },
                 execute: (params?: Record<string, any>) => {
                     const index = Number(params?.index);
                     const total = this.getChildren().length;

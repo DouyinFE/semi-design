@@ -360,8 +360,8 @@ export default class PreviewInner extends BaseComponent<PreviewInnerProps, Previ
         const { visible, infinite, previewTitle, closable, maskClosable, closeOnEsc } = this.props;
         const { currentIndex, imgSrc, zoom, rotation } = this.state;
         const total = imgSrc.length;
-        const showPrev = total !== 1 && (infinite || currentIndex !== 0);
-        const showNext = total !== 1 && (infinite || currentIndex !== total - 1);
+        const showPrev = total > 1 && (infinite || currentIndex !== 0);
+        const showNext = total > 1 && (infinite || currentIndex !== total - 1);
         const canClose = closable !== false || maskClosable !== false || closeOnEsc !== false;
 
         return {
@@ -380,28 +380,36 @@ export default class PreviewInner extends BaseComponent<PreviewInnerProps, Previ
                 rotation,
             }),
             actions: {
-                next: {
-                    description: 'View next image',
-                    execute: () => {
-                        const { imgSrc: currentSrc, currentIndex: idx } = this.state;
-                        const count = currentSrc.length;
-                        if (!(count !== 1 && (this.props.infinite || idx !== count - 1))) {
-                            throw new Error('No next image available');
-                        }
-                        this.handleSwitchImage('next');
-                    },
-                },
-                prev: {
-                    description: 'View previous image',
-                    execute: () => {
-                        const { imgSrc: currentSrc, currentIndex: idx } = this.state;
-                        const count = currentSrc.length;
-                        if (!(count !== 1 && (this.props.infinite || idx !== 0))) {
-                            throw new Error('No previous image available');
-                        }
-                        this.handleSwitchImage('prev');
-                    },
-                },
+                ...(showNext
+                    ? {
+                        next: {
+                            description: 'View next image',
+                            execute: () => {
+                                const { imgSrc: currentSrc, currentIndex: idx } = this.state;
+                                const count = currentSrc.length;
+                                if (!(count !== 1 && (this.props.infinite || idx !== count - 1))) {
+                                    throw new Error('No next image available');
+                                }
+                                this.handleSwitchImage('next');
+                            },
+                        },
+                    }
+                    : {}),
+                ...(showPrev
+                    ? {
+                        prev: {
+                            description: 'View previous image',
+                            execute: () => {
+                                const { imgSrc: currentSrc, currentIndex: idx } = this.state;
+                                const count = currentSrc.length;
+                                if (!(count !== 1 && (this.props.infinite || idx !== 0))) {
+                                    throw new Error('No previous image available');
+                                }
+                                this.handleSwitchImage('prev');
+                            },
+                        },
+                    }
+                    : {}),
                 ...(canClose
                     ? {
                         close: {
@@ -478,8 +486,8 @@ export default class PreviewInner extends BaseComponent<PreviewInnerProps, Previ
         );
         const hideViewerCls = !viewerVisible ? `${previewPrefixCls}-hide` : "";
         const total = imgSrc.length;
-        const showPrev = total !== 1 && (infinite || currentIndex !== 0);
-        const showNext = total !== 1 && (infinite || currentIndex !== total - 1);
+        const showPrev = total > 1 && (infinite || currentIndex !== 0);
+        const showNext = total > 1 && (infinite || currentIndex !== total - 1);
 
         const leftIcon = typeof renderLeftIcon === 'function' ? renderLeftIcon(currentIndex) : renderLeftIcon;
         const rightIcon = typeof renderRightIcon === 'function' ? renderRightIcon(currentIndex) : renderRightIcon;

@@ -17,7 +17,7 @@ import { ArrayElement } from '../_base/base';
 import LocaleConsumer from '../locale/localeConsumer';
 import { Locale } from '../locale/interface';
 import { AgentComponent } from '@ui-connect/core';
-import { extractAgentText, isAgentSecretProp } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, isAgentSecretProp } from '../_utils/agent';
 
 export interface ScientificNotationConfig {
     /** Number of digits threshold to trigger scientific notation display */
@@ -640,34 +640,59 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                     required: ['value'],
                 },
                 execute: input => {
-                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
-                        throw new Error('InputNumber is disabled or read-only.');
-                    }
-                    const nextStr = input.value === null || input.value === undefined ? '' : String(input.value);
-                    const syntheticEvent = {
-                        target: { value: nextStr },
-                        currentTarget: { value: nextStr },
-                    } as React.ChangeEvent<HTMLInputElement>;
-                    this.foundation.handleInputChange(nextStr, syntheticEvent);
-                    this.foundation.handleInputBlur(syntheticEvent as unknown as React.FocusEvent<HTMLInputElement>);
+                    this.commitAgentValue(input.value);
                 },
             },
             clear: {
                 description: 'Clear the numeric value',
                 execute: () => {
-                    if (this.props.disabled || this.props.readonly || this.props.readOnly) {
-                        throw new Error('InputNumber is disabled or read-only.');
-                    }
-                    const syntheticEvent = {
-                        target: { value: '' },
-                        currentTarget: { value: '' },
-                    } as React.ChangeEvent<HTMLInputElement>;
-                    this.foundation.handleInputChange('', syntheticEvent);
-                    this.foundation.handleInputBlur(syntheticEvent as unknown as React.FocusEvent<HTMLInputElement>);
+                    this.commitAgentValue('');
                 },
             },
         },
     });
+
+    commitAgentValue = (rawInput: unknown) => {
+        if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+            throw new Error('InputNumber is disabled or read-only.');
+        }
+        if (rawInput === null || rawInput === undefined || rawInput === '') {
+            if (this.state.focusing) {
+                this.adapter.setFocusing(false);
+            }
+            const syntheticEvent = createSyntheticAgentEvent(
+                this.inputNode,
+                { value: '' }
+            ) as React.ChangeEvent<HTMLInputElement>;
+            if (!this.isControlled('value')) {
+                this.adapter.setNumber(null);
+                this.adapter.setValue('');
+            }
+            this.adapter.notifyChange('', syntheticEvent);
+            return;
+        }
+        const rawValue = typeof rawInput === 'number' ? rawInput : String(rawInput);
+        const parsedNum = this.foundation.doParse(rawValue, false, true, true);
+        if (typeof parsedNum !== 'number' || !Number.isFinite(parsedNum)) {
+            throw new Error(`Invalid InputNumber value: "${String(rawInput)}".`);
+        }
+        if (this.state.focusing) {
+            this.adapter.setFocusing(false);
+        }
+        const formattedValue = this.foundation.doFormat(parsedNum, true, true);
+        const syntheticEvent = createSyntheticAgentEvent(
+            this.inputNode,
+            { value: formattedValue }
+        ) as React.ChangeEvent<HTMLInputElement>;
+        // Notify directly with parsedNum so custom parsers are not invoked a second time
+        // and notifyNumberChange compares against the previous number before setState.
+        this.adapter.notifyChange(parsedNum, syntheticEvent);
+        this.foundation.notifyNumberChange(parsedNum, syntheticEvent);
+        if (!this.isControlled('value')) {
+            this.adapter.setNumber(parsedNum);
+            this.adapter.setValue(formattedValue);
+        }
+    };
 }
 
 export default forwardStatics(

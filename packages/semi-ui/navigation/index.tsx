@@ -18,7 +18,7 @@ import '@douyinfe/semi-foundation/navigation/navigation.scss';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
 import { DropdownProps } from '../dropdown';
 import { AgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent, extractAgentText, resolveAgentOption } from '../_utils/agent';
+import { extractAgentText, resolveAgentOption } from '../_utils/agent';
 
 export type { CollapseButtonProps } from './CollapseButton';
 export type { NavFooterProps } from './Footer';
@@ -183,6 +183,17 @@ class Nav extends BaseComponent<NavProps, NavState> {
     itemsChanged: boolean;
     rootRef = React.createRef<HTMLDivElement>();
     foundation: NavigationFoundation;
+    agentItemElements: Map<string, HTMLLIElement> = new Map();
+
+    registerAgentItemElement = (itemKey: ItemKey, el: HTMLLIElement | null) => {
+        const key = String(itemKey);
+        if (el) {
+            this.agentItemElements.set(key, el);
+        } else {
+            this.agentItemElements.delete(key);
+        }
+    };
+
     constructor(props: NavProps) {
         super(props);
         this.foundation = new NavigationFoundation(this.adapter);
@@ -427,7 +438,8 @@ class Nav extends BaseComponent<NavProps, NavState> {
                             toggleIconPosition,
                             limitIndent,
                             renderWrapper,
-                            getPopupContainer
+                            getPopupContainer,
+                            registerAgentItemElement: this.registerAgentItemElement
                         } as any}
                     >
                         <div ref={this.rootRef} className={finalCls} style={finalStyle} {...this.getDataAttr(rest)}>
@@ -577,25 +589,27 @@ class Nav extends BaseComponent<NavProps, NavState> {
                         typeof CSS !== 'undefined' && CSS.escape
                             ? CSS.escape(targetKeyStr)
                             : targetKeyStr.replace(/"/g, '\\"');
-                    // Click the real rendered item so wrapper links (e.g. React Router <Link>) navigate as well as onSelect.
-                    const domItem = this.rootRef.current?.querySelector<HTMLElement>(
-                        `[data-semi-nav-key="${escaped}"]`
-                    );
+                    // Query live DOM within this Nav root first, falling back to the element map
+                    // for Portal Dropdown submenus rendered outside rootRef.
+                    const registeredItem = this.agentItemElements.get(targetKeyStr);
+                    const domItem =
+                        this.rootRef.current?.querySelector<HTMLElement>(
+                            `[data-semi-nav-key="${escaped}"]`
+                        ) ||
+                        (registeredItem && registeredItem.isConnected ? registeredItem : null);
                     if (domItem) {
-                        domItem.click();
+                        // Click the inner <a> when present so native link navigation fires
+                        // and bubbles up to the item's onClick handler (even if linkOptions overrides className).
+                        const itemPrefix = this.props.prefixCls || cssClasses.PREFIX;
+                        const innerLink = domItem.querySelector<HTMLAnchorElement>(
+                            `a.${itemPrefix}-item-link, a[href]`
+                        );
+                        (innerLink || domItem).click();
                         return;
                     }
-                    // Fallback when item is not currently mounted in DOM.
-                    if (!this.isControlled('selectedKeys')) {
-                        this.adapter.updateSelectedKeys([matched.key]);
-                    }
-                    this.props.onSelect?.({
-                        itemKey: matched.key,
-                        selectedKeys: [matched.key],
-                        selectedItems: [],
-                        domEvent: createSyntheticAgentEvent(this.rootRef.current),
-                        isOpen: false,
-                    });
+                    throw new Error(
+                        `Navigation item "${matched.label}" is not currently mounted in the DOM (its submenu may be collapsed).`
+                    );
                 },
             },
         },

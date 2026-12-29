@@ -1270,6 +1270,13 @@ class Upload extends BaseComponent<UploadProps, UploadState> {
         actions: {
             removeFile: {
                 description: 'Remove an uploaded file by uid or name',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        uid: { type: 'string' as const },
+                        name: { type: 'string' as const },
+                    },
+                },
                 execute: (params?: Record<string, any>) => {
                     if (this.props.disabled) {
                         throw new Error('Upload is disabled');

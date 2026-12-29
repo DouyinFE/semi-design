@@ -10,6 +10,7 @@ import { noop } from 'lodash';
 import Spin from '../spin';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
 import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent } from '../_utils/agent';
 export interface SwitchProps {
     'aria-label'?: React.AriaAttributes['aria-label'];
     'aria-describedby'?: React.AriaAttributes['aria-describedby'];
@@ -210,10 +211,10 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
                         throw new Error('Switch is disabled or loading.');
                     }
                     const next = !this.state.nativeControlChecked;
-                    this.foundation.handleChange(next, {
-                        target: { checked: next },
-                        currentTarget: { checked: next },
-                    } as React.ChangeEvent<HTMLInputElement>);
+                    this.foundation.handleChange(
+                        next,
+                        createSyntheticAgentEvent(this.switchRef.current, { checked: next }) as React.ChangeEvent<HTMLInputElement>
+                    );
                 },
             },
             setChecked: {
@@ -233,10 +234,10 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
                     if (next === Boolean(this.state.nativeControlChecked)) {
                         return;
                     }
-                    this.foundation.handleChange(next, {
-                        target: { checked: next },
-                        currentTarget: { checked: next },
-                    } as React.ChangeEvent<HTMLInputElement>);
+                    this.foundation.handleChange(
+                        next,
+                        createSyntheticAgentEvent(this.switchRef.current, { checked: next }) as React.ChangeEvent<HTMLInputElement>
+                    );
                 },
             },
         },

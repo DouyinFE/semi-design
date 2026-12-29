@@ -338,6 +338,16 @@ class Breadcrumb extends BaseComponent<BreadcrumbProps, BreadcrumbState> {
         actions: {
             clickItem: {
                 description: 'Click a breadcrumb item by index, name, or path',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        index: { type: 'number' as const },
+                        name: { type: 'string' as const },
+                        label: { type: 'string' as const },
+                        path: { type: 'string' as const },
+                        href: { type: 'string' as const },
+                    },
+                },
                 execute: (params?: Record<string, any>) => {
                     const { routes, children } = this.props;
                     const evt = createSyntheticAgentEvent(this.rootRef.current) as any;

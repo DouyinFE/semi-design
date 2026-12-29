@@ -49,6 +49,14 @@ export function useStepsAgent(props: {
                 ? {
                     setCurrent: {
                         description: 'Switch active step by index or title',
+                        inputSchema: {
+                            type: 'object' as const,
+                            properties: {
+                                index: { type: 'number' as const },
+                                step: { type: 'number' as const },
+                                title: { type: 'string' as const },
+                            },
+                        },
                         execute: (params?: Record<string, any>) => {
                             const items = resolveSteps();
                             let target = items.find(

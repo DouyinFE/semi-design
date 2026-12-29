@@ -1256,6 +1256,14 @@ class Cascader extends BaseComponent<CascaderProps, CascaderState> {
                     ? {
                         toggle: {
                             description: 'Toggle a single cascader option by key, value, value path array, or display path',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    value: { type: ['string', 'number', 'array'] as const },
+                                    key: { type: 'string' as const },
+                                    path: { type: ['string', 'array'] as const },
+                                },
+                            },
                             execute: (params?: Record<string, any>) => {
                                 const { entity } = resolveEnabledEntity(params);
                                 this.foundation.onItemCheckboxClick(entity);
@@ -1265,6 +1273,14 @@ class Cascader extends BaseComponent<CascaderProps, CascaderState> {
                     : {
                         setValue: {
                             description: 'Select a single cascader option by key, value, value path array, or display path',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    value: { type: ['string', 'number', 'array'] as const },
+                                    key: { type: 'string' as const },
+                                    path: { type: ['string', 'array'] as const },
+                                },
+                            },
                             execute: (params?: Record<string, any>) => {
                                 const { entity, raw } = resolveEnabledEntity(params);
                                 if (!this.props.changeOnSelect && entity.children && entity.children.length > 0) {

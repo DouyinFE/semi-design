@@ -696,10 +696,10 @@ class TextArea extends BaseComponent<TextAreaProps, TextAreaState> {
                     ) {
                         throw new Error(`TextArea value exceeds maxLength (${this.props.maxLength}).`);
                     }
-                    const syntheticEvent = {
-                        target: { value: nextValue },
-                        currentTarget: { value: nextValue },
-                    } as React.ChangeEvent<HTMLTextAreaElement>;
+                    const syntheticEvent = createSyntheticAgentEvent(
+                        (this.libRef.current as unknown as Element | null) || this.wrapperRef.current,
+                        { value: nextValue }
+                    ) as React.ChangeEvent<HTMLTextAreaElement>;
                     this.foundation.handleChange(nextValue, syntheticEvent);
                 },
             },

@@ -1714,6 +1714,14 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                     ? {
                         toggle: {
                             description: 'Toggle a single tree option by key, value, or label',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    value: { type: ['string', 'number'] as const },
+                                    key: { type: 'string' as const },
+                                    label: { type: 'string' as const },
+                                },
+                            },
                             execute: (params?: Record<string, any>) => {
                                 const entity = resolveEnabledEntity(params);
                                 const { checkedKeys, realCheckedKeys } = this.state;
@@ -1732,6 +1740,14 @@ class TreeSelect extends BaseComponent<TreeSelectProps, TreeSelectState> {
                     : {
                         setValue: {
                             description: 'Select a single tree option by key, value, or label',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    value: { type: ['string', 'number'] as const },
+                                    key: { type: 'string' as const },
+                                    label: { type: 'string' as const },
+                                },
+                            },
                             execute: (params?: Record<string, any>) => {
                                 const entity = resolveEnabledEntity(params);
                                 const evt = createSyntheticAgentEvent(this.triggerRef.current) as any;

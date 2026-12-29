@@ -620,10 +620,10 @@ class Input extends BaseComponent<InputProps, InputState> {
                     ) {
                         throw new Error(`Input value exceeds maxLength (${this.props.maxLength}).`);
                     }
-                    const syntheticEvent = {
-                        target: { value: nextValue },
-                        currentTarget: { value: nextValue },
-                    } as React.ChangeEvent<HTMLInputElement>;
+                    const syntheticEvent = createSyntheticAgentEvent(
+                        this.inputRef.current || this.wrapperRef.current,
+                        { value: nextValue }
+                    ) as React.ChangeEvent<HTMLInputElement>;
                     this.foundation.handleChange(nextValue, syntheticEvent);
                 },
             },

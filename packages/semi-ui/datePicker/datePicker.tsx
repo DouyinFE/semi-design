@@ -32,7 +32,7 @@ import { ScrollItemProps } from '../scrollList/scrollItem';
 import { InsetInputValue, InsetInputChangeProps } from '@douyinfe/semi-foundation/datePicker/inputFoundation';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
 import { AgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, parseAgentDate } from '../_utils/agent';
 
 export interface DatePickerProps extends DatePickerFoundationProps {
     'aria-describedby'?: React.AriaAttributes['aria-describedby'];
@@ -973,8 +973,8 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
                                     : this.foundation.parseInput(normalizedInput);
                                 if ((!parsed || parsed.length === 0) && !this.props.multiple && !isRange) {
                                     if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(raw)) {
-                                        const isoDate = new Date(raw);
-                                        if (!Number.isNaN(isoDate.getTime())) {
+                                        const isoDate = parseAgentDate(raw);
+                                        if (isoDate) {
                                             const formatToken = this.props.format || getDefaultFormatTokenByType(type);
                                             const formatted = (this.foundation as any).localeFormat(isoDate, formatToken);
                                             if (typeof formatted === 'string' && formatted.length > 0) {

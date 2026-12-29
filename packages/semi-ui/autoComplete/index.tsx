@@ -14,7 +14,7 @@ import Popover from '../popover';
 import Input from '../input';
 import Trigger from '../trigger';
 import { AgentComponent } from '@ui-connect/core';
-import { createSyntheticAgentEvent, extractAgentText, toAgentSerializable } from '../_utils/agent';
+import { createSyntheticAgentEvent, extractAgentText, resolveAgentOption, toAgentSerializable } from '../_utils/agent';
 
 import Option from './option';
 import warning from '@douyinfe/semi-foundation/utils/warning';
@@ -632,20 +632,23 @@ class AutoComplete<T extends AutoCompleteItems> extends BaseComponent<AutoComple
                         throw new Error('AutoComplete is disabled.');
                     }
                     const raw = String(input.value ?? '');
-                    const matchedIndex = (this.state.options || []).findIndex(
-                        opt =>
-                            opt.show !== false &&
-                            (String(opt.value) === raw ||
-                                extractAgentText(opt.label) === raw)
+                    const visibleOptions = (this.state.options || [])
+                        .map((opt, index) => ({ opt, index }))
+                        .filter(({ opt }) => opt.show !== false);
+                    const matched = resolveAgentOption(
+                        visibleOptions,
+                        raw,
+                        entry => String(entry.opt.value),
+                        entry => extractAgentText(entry.opt.label),
+                        'AutoComplete option'
                     );
-                    if (matchedIndex >= 0) {
-                        const matched = this.state.options[matchedIndex];
-                        if (matched.disabled) {
+                    if (matched) {
+                        if (matched.opt.disabled) {
                             throw new Error(`Option "${raw}" is disabled.`);
                         }
                         this.onSelect(
-                            matched,
-                            matchedIndex,
+                            matched.opt,
+                            matched.index,
                             createSyntheticAgentEvent(this.triggerRef.current)
                         );
                         return;
