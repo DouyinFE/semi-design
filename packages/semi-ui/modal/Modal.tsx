@@ -387,6 +387,8 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                 motion={this.props.motion}
                 animationState={visible ? 'enter' : 'leave'}
                 startClassName={visible ? `${cssClasses.DIALOG}-content-animate-show` : `${cssClasses.DIALOG}-content-animate-hide`}
+                // Whichever of mask and content finishes first must stay hidden until the other one ends
+                endClassName={visible ? undefined : `${cssClasses.DIALOG}-content-animate-hide`}
                 onAnimationEnd={() => {
                     this.updateState();
                 }}
@@ -395,6 +397,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                     ({ animationClassName, animationEventsNeedBind }) => {
                         return <CSSAnimation motion={this.props.motion} animationState={visible ? 'enter' : 'leave'}
                             startClassName={visible ? `${cssClasses.DIALOG}-mask-animate-show` : `${cssClasses.DIALOG}-mask-animate-hide`}
+                            endClassName={visible ? undefined : `${cssClasses.DIALOG}-mask-animate-hide`}
                             onAnimationEnd={() => {
                                 this.updateState();
                             }}

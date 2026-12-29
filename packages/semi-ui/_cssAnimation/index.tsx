@@ -106,8 +106,11 @@ class CSSAnimation extends React.Component<AnimationProps, AnimationState> {
     }
 
     handleAnimationStart = (event: React.AnimationEvent) => {
+        if (event.target !== event.currentTarget) {
+            return;
+        }
         this.props.onAnimationStart?.();
-        if (this.props.animationState === 'leave' && event.target === event.currentTarget && !getPendingAnimations(event.currentTarget).length &&
+        if (this.props.animationState === 'leave' && !getPendingAnimations(event.currentTarget).length &&
             (event.currentTarget.getAnimations?.() ?? []).some(animation =>
                 'animationName' in animation && animation.effect && !Number.isFinite(animation.effect.getComputedTiming().endTime)
             )) {

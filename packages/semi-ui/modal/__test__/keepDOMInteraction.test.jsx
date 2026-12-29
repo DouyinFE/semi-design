@@ -81,7 +81,7 @@ describe('Modal keepDOM interaction lifecycle', () => {
         const onCancel = jest.fn();
         render({ motion: true, onCancel });
         wrapper.setProps({ visible: false });
-        wrapper.find('.semi-modal-wrap').simulate('animationEnd');
+        wrapper.find('.semi-modal-content').simulate('animationEnd');
         escape();
         expect(onCancel).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(first);
