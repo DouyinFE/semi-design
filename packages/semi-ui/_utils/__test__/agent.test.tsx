@@ -1866,7 +1866,7 @@ describe('Semi UI @ui-connect/core agent contract', () => {
                     />
                     <ColorPicker usePopover onChange={v => { pickedColors.push(v.hex); }}><Button>Pick Color</Button></ColorPicker>
                     <Carousel><div>Slide 1</div><div>Slide 2</div></Carousel>
-                    <Upload action="/upload" defaultFileList={[{ uid: 'u1', name: 'doc.pdf', status: 'success' }]} />
+                    <Upload action="/upload" defaultFileList={[{ uid: 'u1', name: 'doc.pdf', status: 'success', size: '1KB' }]} />
                 </div>
             );
 
