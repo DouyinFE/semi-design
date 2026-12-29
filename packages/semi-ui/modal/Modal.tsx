@@ -4,9 +4,9 @@ import ModalFoundation, { ModalAdapter, ModalProps, ModalState } from '@douyinfe
 import cls from 'classnames';
 import { noop } from 'lodash';
 import PropTypes from 'prop-types';
-import React, { CSSProperties, LegacyRef, ReactNode } from 'react';
+import React, { CSSProperties, ReactNode } from 'react';
 import BaseComponent from '../_base/baseComponent';
-import CSSAnimation from "../_cssAnimation";
+import CSSAnimation, { getPendingAnimations } from "../_cssAnimation";
 import Portal from '../_portal';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
 import { acquireBodyScrollLock, releaseBodyScrollLock } from '../_utils/bodyScrollLock';
@@ -113,7 +113,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
     static useModal = useModal;
     foundation: ModalFoundation;
 
-    private readonly modalRef: LegacyRef<ModalContent>;
+    private readonly modalRef: React.RefObject<ModalContent>;
     private hasBodyScrollLock = false;
     private _haveRendered: boolean;
     private unmountToken: Record<string, never> | null = null;
@@ -267,6 +267,11 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
 
     updateState = () => {
         const { visible } = this.props;
+        if (!visible) {
+            const modal = this.modalRef.current;
+            const nodes = [modal?.modalDialogRef.current, modal?.modalMaskRef.current];
+            if (nodes.some(node => node && getPendingAnimations(node).length)) return;
+        }
         this.foundation.toggleDisplayNone(!visible);
     };
 
@@ -382,6 +387,8 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                 motion={this.props.motion}
                 animationState={visible ? 'enter' : 'leave'}
                 startClassName={visible ? `${cssClasses.DIALOG}-content-animate-show` : `${cssClasses.DIALOG}-content-animate-hide`}
+                // Whichever of mask and content finishes first must stay hidden until the other one ends
+                endClassName={visible ? undefined : `${cssClasses.DIALOG}-content-animate-hide`}
                 onAnimationEnd={() => {
                     this.updateState();
                 }}
@@ -390,6 +397,7 @@ class Modal extends BaseComponent<ModalReactProps, ModalState> {
                     ({ animationClassName, animationEventsNeedBind }) => {
                         return <CSSAnimation motion={this.props.motion} animationState={visible ? 'enter' : 'leave'}
                             startClassName={visible ? `${cssClasses.DIALOG}-mask-animate-show` : `${cssClasses.DIALOG}-mask-animate-hide`}
+                            endClassName={visible ? undefined : `${cssClasses.DIALOG}-mask-animate-hide`}
                             onAnimationEnd={() => {
                                 this.updateState();
                             }}
