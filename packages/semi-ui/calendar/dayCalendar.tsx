@@ -11,6 +11,7 @@ import LocaleConsumer from '../locale/localeConsumer';
 import localeContext from '../locale/context';
 import { Locale } from '../locale/interface';
 import { DayCalendarProps } from './interface';
+import { CalendarAgentBridge } from './agentBridge';
 import '@douyinfe/semi-foundation/calendar/calendar.scss';
 
 const prefixCls = `${cssClasses.PREFIX}-day`;
@@ -188,6 +189,14 @@ export default class DayCalendar extends BaseComponent<DayCalendarProps, DayCale
                         />
                     </div>
                 </div>
+                <CalendarAgentBridge
+                    getElement={() => this.dom.current}
+                    mode="day"
+                    displayValue={this.props.displayValue}
+                    events={this.props.events}
+                    header={this.props.header}
+                    onClick={this.props.onClick}
+                />
             </div>
         );
     }

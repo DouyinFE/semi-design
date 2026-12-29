@@ -6,6 +6,7 @@ import { cssClasses } from '@douyinfe/semi-foundation/slider/constants';
 import BaseComponent from '../_base/baseComponent';
 import SliderFoundation, { SliderAdapter, SliderProps as BasicSliceProps, SliderState, tipFormatterBasicType } from '@douyinfe/semi-foundation/slider/foundation';
 import Tooltip from '../tooltip/index';
+import { AgentComponent } from '@ui-connect/core';
 import ConfigContext, { ContextValue } from '../configProvider/context';
 import '@douyinfe/semi-foundation/slider/slider.scss';
 import { isEqual, noop } from 'lodash';
@@ -688,6 +689,7 @@ export default class Slider extends BaseComponent<SliderProps, SliderState> {
                     <span className={`${prefixCls}-boundary-min`}>{min}</span>
                     <span className={`${prefixCls}-boundary-max`}>{max}</span>
                 </div>
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
         if (!vertical) {
@@ -695,6 +697,89 @@ export default class Slider extends BaseComponent<SliderProps, SliderState> {
         }
         return slider;
     }
+
+    getAgentAdapter = () => {
+        const min = this.props.min ?? 0;
+        const max = this.props.max ?? 100;
+        const range = Boolean(this.props.range);
+        const step = this.props.step;
+        return {
+            type: 'slider',
+            getElement: () => this.sliderEl.current,
+            getMeta: () => ({
+                label: this.props['aria-label'] || undefined,
+                disabled: Boolean(this.props.disabled),
+            }),
+            getState: () => ({
+                value: this.state.currentValue,
+                min,
+                max,
+                step,
+                ...(range ? { range: true } : {}),
+            }),
+            actions: {
+                setValue: {
+                    description: range
+                        ? 'Set slider range [start, end] within min and max'
+                        : 'Set slider numeric value within min and max',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            value: range
+                                ? { type: 'array' as const, items: { type: 'number' as const }, minItems: 2, maxItems: 2 }
+                                : { type: 'number' as const },
+                        },
+                        required: ['value'],
+                    },
+                    execute: (input: Record<string, unknown>) => {
+                        if (this.props.disabled) {
+                            throw new Error('Slider is disabled.');
+                        }
+                        const snapValue = (raw: number) => {
+                            const clamped = Math.min(max, Math.max(min, raw));
+                            if (typeof step === 'number' && step > 0) {
+                                return Math.min(max, min + Math.round((clamped - min) / step) * step);
+                            }
+                            if (step === null && this.props.marks) {
+                                const markKeys = Object.keys(this.props.marks)
+                                    .map(Number)
+                                    .filter(n => Number.isFinite(n));
+                                if (markKeys.length > 0) {
+                                    return markKeys.reduce((best, cur) =>
+                                        Math.abs(cur - clamped) < Math.abs(best - clamped) ? cur : best
+                                    );
+                                }
+                            }
+                            return clamped;
+                        };
+                        let nextValue: number | number[];
+                        if (range) {
+                            if (!Array.isArray(input.value) || input.value.length !== 2) {
+                                throw new Error('Range slider requires a 2-number array [min, max].');
+                            }
+                            const rawPair = [Number(input.value[0]), Number(input.value[1])];
+                            if (rawPair.some(n => !Number.isFinite(n))) {
+                                throw new Error('Slider range values must be finite numbers.');
+                            }
+                            nextValue = rawPair.map(snapValue).sort((a, b) => a - b);
+                        } else {
+                            const num = Number(input.value);
+                            if (!Number.isFinite(num)) {
+                                throw new Error('Slider value must be a finite number.');
+                            }
+                            nextValue = snapValue(num);
+                        }
+                        const output = this.foundation.outPutValue(nextValue);
+                        if (!('value' in this.props)) {
+                            this.setState({ currentValue: output });
+                        }
+                        this.props.onChange?.(output);
+                        this.props.onAfterChange?.(output);
+                    },
+                },
+            },
+        };
+    };
 
     private _addEventListener<T extends keyof (HTMLElementEventMap & WindowEventMap)>(target: HTMLElement | Window, eventName: T, callback: EventListenerOrEventListenerObject, ...rests: any) {
         if (target.addEventListener) {

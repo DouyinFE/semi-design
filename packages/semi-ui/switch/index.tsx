@@ -9,6 +9,8 @@ import '@douyinfe/semi-foundation/switch/switch.scss';
 import { noop } from 'lodash';
 import Spin from '../spin';
 import { getDefaultPropsFromGlobalConfig } from '../_utils';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent } from '../_utils/agent';
 export interface SwitchProps {
     'aria-label'?: React.AriaAttributes['aria-label'];
     'aria-describedby'?: React.AriaAttributes['aria-describedby'];
@@ -72,6 +74,7 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
     });
 
     private switchRef: React.RefObject<HTMLInputElement>;
+    private wrapperRef: React.RefObject<HTMLDivElement>;
 
     constructor(props: SwitchProps) {
         super(props);
@@ -81,6 +84,7 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
             focusVisible: false
         };
         this.switchRef = React.createRef();
+        this.wrapperRef = React.createRef();
         this.foundation = new SwitchFoudation(this.adapter);
     }
 
@@ -149,7 +153,7 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
         const showCheckedText = checkedText && nativeControlChecked && size !== 'small';
         const showUncheckedText = uncheckedText && !nativeControlChecked && size !== 'small';
         return (
-            <div className={wrapperCls} style={style} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} {...this.getDataAttr(rest)}>
+            <div ref={this.wrapperRef} className={wrapperCls} style={style} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} {...this.getDataAttr(rest)}>
                 {loading ? (
                     <Spin wrapperClassName={cssClasses.LOADING_SPIN} size={size === 'default' ? 'middle' : size} />
                 ) : (
@@ -181,9 +185,63 @@ class Switch extends BaseComponent<SwitchProps, SwitchState> {
                     onFocus={e => this.handleFocusVisible(e)}
                     onBlur={e => this.handleBlur(e)}
                 />
+                <AgentComponent
+                    getAdapter={this.getAgentAdapter}
+                />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'switch',
+        getElement: () => this.wrapperRef.current || this.switchRef.current,
+        getMeta: () => ({
+            label: this.props['aria-label'],
+            disabled: Boolean(this.state.nativeControlDisabled || this.props.disabled),
+            pending: Boolean(this.props.loading),
+        }),
+        getState: () => ({
+            checked: Boolean(this.state.nativeControlChecked),
+        }),
+        actions: {
+            toggle: {
+                description: 'Toggle the switch on or off',
+                execute: () => {
+                    if (this.state.nativeControlDisabled || this.props.disabled || this.props.loading) {
+                        throw new Error('Switch is disabled or loading.');
+                    }
+                    const next = !this.state.nativeControlChecked;
+                    this.foundation.handleChange(
+                        next,
+                        createSyntheticAgentEvent(this.switchRef.current, { checked: next }) as React.ChangeEvent<HTMLInputElement>
+                    );
+                },
+            },
+            setChecked: {
+                description: 'Set the switch checked state',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        checked: { type: 'boolean' as const },
+                    },
+                    required: ['checked'],
+                },
+                execute: input => {
+                    if (this.state.nativeControlDisabled || this.props.disabled || this.props.loading) {
+                        throw new Error('Switch is disabled or loading.');
+                    }
+                    const next = Boolean(input.checked);
+                    if (next === Boolean(this.state.nativeControlChecked)) {
+                        return;
+                    }
+                    this.foundation.handleChange(
+                        next,
+                        createSyntheticAgentEvent(this.switchRef.current, { checked: next }) as React.ChangeEvent<HTMLInputElement>
+                    );
+                },
+            },
+        },
+    });
 }
 
 export default Switch;

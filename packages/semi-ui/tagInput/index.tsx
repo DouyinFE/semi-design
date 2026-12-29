@@ -19,6 +19,8 @@ import Tag from '../tag';
 import Input from '../input';
 import Popover, { PopoverProps } from '../popover';
 import Paragraph from '../typography/paragraph';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText } from '../_utils/agent';
 import { IconClear, IconHandle } from '@douyinfe/semi-icons';
 import { ShowTooltip } from '../typography';
 import { RenderItemProps, Sortable } from '../_sortable';
@@ -73,7 +75,12 @@ export interface TagInputProps {
     value?: string[];
     autoFocus?: boolean;
     'aria-label'?: string;
-    preventScroll?: boolean
+    'aria-labelledby'?: React.AriaAttributes['aria-labelledby'];
+    'aria-errormessage'?: React.AriaAttributes['aria-errormessage'];
+    'aria-describedby'?: React.AriaAttributes['aria-describedby'];
+    'aria-invalid'?: React.AriaAttributes['aria-invalid'];
+    preventScroll?: boolean;
+    'data-agent-ignore'?: string
 }
 
 export interface TagInputState {
@@ -689,7 +696,10 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                 className={tagInputCls}
                 aria-disabled={disabled}
                 aria-label={this.props['aria-label']}
-                aria-invalid={validateStatus === 'error'}
+                aria-labelledby={this.props['aria-labelledby']}
+                aria-errormessage={this.props['aria-errormessage']}
+                aria-describedby={this.props['aria-describedby']}
+                aria-invalid={this.props['aria-invalid'] ?? validateStatus === 'error'}
                 onMouseEnter={e => {
                     this.handleInputMouseEnter(e);
                 }}
@@ -706,6 +716,7 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                     {this.renderTags()}
                     <span ref={this.inputMirrorRef} className={`${prefixCls}-wrapper-inputMirror`} />
                     <Input
+                        data-agent-ignore="true"
                         aria-label={this.props['aria-label'] || 'input value'}
                         ref={this.inputRef as any}
                         className={inputCls}
@@ -732,9 +743,130 @@ class TagInput extends BaseComponent<TagInputProps, TagInputState> {
                 </div>
                 {this.renderClearBtn()}
                 {this.renderSuffix()}
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'tag-input',
+        getElement: () => this.tagInputRef.current,
+        getMeta: () => {
+            const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
+            return {
+                ...(ownLabel ? { label: ownLabel } : {}),
+                disabled: Boolean(this.props.disabled),
+            };
+        },
+        getState: () => ({
+            value: this.state.tagsArray,
+            ...(this.state.inputValue ? { inputValue: this.state.inputValue } : {}),
+            ...(typeof this.props.max === 'number' ? { max: this.props.max } : {}),
+        }),
+        actions: {
+            addTag: {
+                description: 'Add a tag string',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: { value: { type: 'string' as const } },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.disabled) {
+                        throw new Error('TagInput is disabled.');
+                    }
+                    const tag = String(input.value ?? '').trim();
+                    if (!tag) {
+                        throw new Error('Tag value must not be empty.');
+                    }
+                    if (typeof this.props.maxLength === 'number' && tag.length > this.props.maxLength) {
+                        this.props.onInputExceed?.(tag);
+                        throw new Error(`Tag exceeds maxLength (${this.props.maxLength}).`);
+                    }
+                    if (this.props.allowDuplicates === false && this.state.tagsArray.includes(tag)) {
+                        throw new Error(`Duplicate tag "${tag}" is not allowed.`);
+                    }
+                    const next = [...this.state.tagsArray, tag];
+                    if (typeof this.props.max === 'number' && next.length > this.props.max) {
+                        this.props.onExceed?.(next);
+                        throw new Error(`Cannot add more than ${this.props.max} tag(s).`);
+                    }
+                    if (!('value' in this.props)) {
+                        this.setState({ tagsArray: next, inputValue: '' });
+                    }
+                    this.props.onAdd?.([tag]);
+                    this.props.onChange?.(next);
+                },
+            },
+            removeTag: {
+                description: 'Remove a tag by its text value',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: { value: { type: 'string' as const } },
+                    required: ['value'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.disabled) {
+                        throw new Error('TagInput is disabled.');
+                    }
+                    const target = String(input.value ?? '');
+                    const idx = this.state.tagsArray.indexOf(target);
+                    if (idx < 0) {
+                        throw new Error(`Tag "${target}" not found.`);
+                    }
+                    this.handleTagClose(idx);
+                },
+            },
+            setValue: {
+                description: 'Replace all tags with the given string array',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        values: { type: 'array' as const, items: { type: 'string' as const } },
+                    },
+                    required: ['values'],
+                },
+                execute: (input: Record<string, unknown>) => {
+                    if (this.props.disabled) {
+                        throw new Error('TagInput is disabled.');
+                    }
+                    const raw = Array.isArray(input.values)
+                        ? input.values.map(v => String(v).trim()).filter(Boolean)
+                        : [];
+                    const next: string[] = [];
+                    for (const tag of raw) {
+                        if (typeof this.props.maxLength === 'number' && tag.length > this.props.maxLength) {
+                            this.props.onInputExceed?.(tag);
+                            throw new Error(`Tag "${tag}" exceeds maxLength (${this.props.maxLength}).`);
+                        }
+                        if (this.props.allowDuplicates === false && next.includes(tag)) {
+                            continue;
+                        }
+                        next.push(tag);
+                    }
+                    if (typeof this.props.max === 'number' && next.length > this.props.max) {
+                        this.props.onExceed?.(next);
+                        throw new Error(`Cannot set more than ${this.props.max} tag(s).`);
+                    }
+                    if (!('value' in this.props)) {
+                        this.setState({ tagsArray: next, inputValue: '' });
+                    }
+                    this.props.onChange?.(next);
+                },
+            },
+            clear: {
+                description: 'Clear all tags',
+                execute: () => {
+                    if (this.props.disabled) {
+                        throw new Error('TagInput is disabled.');
+                    }
+                    this.foundation.handleClearBtn(
+                        createSyntheticAgentEvent(this.tagInputRef.current)
+                    );
+                },
+            },
+        },
+    });
 }
 
 export default TagInput;

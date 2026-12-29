@@ -13,6 +13,8 @@ import Spin from '../spin';
 import Popover from '../popover';
 import Input from '../input';
 import Trigger from '../trigger';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText, resolveAgentOption, toAgentSerializable } from '../_utils/agent';
 
 import Option from './option';
 import warning from '@douyinfe/semi-foundation/utils/warning';
@@ -481,8 +483,11 @@ class AutoComplete<T extends AutoCompleteItems> extends BaseComponent<AutoComple
                         componentProps={{ ...this.props }}
                     />
                 ) : (
-                    <Input {...innerProps} value={typeof value !== 'undefined' ? value : inputValue} />
+                    <Input data-agent-ignore="true" {...innerProps} value={typeof value !== 'undefined' ? value : inputValue} />
                 )}
+                <AgentComponent
+                    getAdapter={this.getAgentAdapter}
+                />
             </div>
         );
     }
@@ -587,6 +592,82 @@ class AutoComplete<T extends AutoCompleteItems> extends BaseComponent<AutoComple
             </Popover>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'auto-complete',
+        getElement: () => ({
+            root: this.triggerRef.current,
+            overlay: this.optionContainerEl.current,
+        }),
+        getMeta: () => {
+            const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
+            return {
+                ...(ownLabel ? { label: ownLabel } : {}),
+                disabled: Boolean(this.props.disabled),
+                pending: Boolean(this.props.loading),
+            };
+        },
+        getState: () => ({
+            value: typeof this.props.value !== 'undefined' ? this.props.value : this.state.inputValue,
+            open: Boolean(this.state.visible),
+        }),
+        getItems: () =>
+            (this.state.options || [])
+                .filter(opt => opt.show !== false)
+                .map(opt => ({
+                    value: toAgentSerializable(opt.value),
+                    label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
+                    ...(opt.disabled ? { disabled: true } : {}),
+                })),
+        actions: {
+            setValue: {
+                description: 'Type text or select a matching suggestion',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: { value: { type: ['string', 'number'] as const } },
+                    required: ['value'],
+                },
+                execute: input => {
+                    if (this.props.disabled) {
+                        throw new Error('AutoComplete is disabled.');
+                    }
+                    const raw = String(input.value ?? '');
+                    const visibleOptions = (this.state.options || [])
+                        .map((opt, index) => ({ opt, index }))
+                        .filter(({ opt }) => opt.show !== false);
+                    const matched = resolveAgentOption(
+                        visibleOptions,
+                        raw,
+                        entry => String(entry.opt.value),
+                        entry => extractAgentText(entry.opt.label),
+                        'AutoComplete option'
+                    );
+                    if (matched) {
+                        if (matched.opt.disabled) {
+                            throw new Error(`Option "${raw}" is disabled.`);
+                        }
+                        this.onSelect(
+                            matched.opt,
+                            matched.index,
+                            createSyntheticAgentEvent(this.triggerRef.current)
+                        );
+                        return;
+                    }
+                    this.onSearch(raw);
+                },
+            },
+            clear: {
+                description: 'Clear input value',
+                execute: () => {
+                    if (this.props.disabled) {
+                        throw new Error('AutoComplete is disabled.');
+                    }
+                    this.onSearch('');
+                    this.onInputClear();
+                },
+            },
+        },
+    });
 }
 
 export default AutoComplete;

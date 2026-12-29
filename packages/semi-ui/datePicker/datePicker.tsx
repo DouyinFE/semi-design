@@ -15,6 +15,7 @@ import DatePickerFoundation, {
 } from '@douyinfe/semi-foundation/datePicker/foundation';
 import MonthGridFoundation from '@douyinfe/semi-foundation/datePicker/monthsGridFoundation';
 import { cssClasses, strings, numbers } from '@douyinfe/semi-foundation/datePicker/constants';
+import { getDefaultFormatTokenByType } from '@douyinfe/semi-foundation/datePicker/_utils/getDefaultFormatToken';
 import { strings as popoverStrings, numbers as popoverNumbers } from '@douyinfe/semi-foundation/popover/constants';
 import BaseComponent from '../_base/baseComponent';
 import Popover, { PopoverProps } from '../popover/index';
@@ -30,6 +31,8 @@ import { TimePickerProps } from '../timePicker/TimePicker';
 import { ScrollItemProps } from '../scrollList/scrollItem';
 import { InsetInputValue, InsetInputChangeProps } from '@douyinfe/semi-foundation/datePicker/inputFoundation';
 import { getDefaultPropsFromGlobalConfig } from "../_utils";
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText, parseAgentDate } from '../_utils/agent';
 
 export interface DatePickerProps extends DatePickerFoundationProps {
     'aria-describedby'?: React.AriaAttributes['aria-describedby'];
@@ -898,6 +901,142 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
         );
     };
 
+    getAgentAdapter = () => {
+        const type = this.props.type || 'date';
+        const formatCurrentValue = () => {
+            const dates = Array.isArray(this.state.value) ? this.state.value : [];
+            const formatted = dates
+                .filter(d => isDate(d) && !Number.isNaN(d.getTime()))
+                .map(d => d.toISOString());
+            if (/range/i.test(type) || this.props.multiple) {
+                return formatted;
+            }
+            return formatted[0] ?? null;
+        };
+
+        return {
+            type: 'date-picker',
+            getElement: () => ({
+                root: this.triggerElRef.current,
+                overlay: this.panelRef.current,
+            }),
+            getMeta: () => {
+                const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
+                const fallbackPlaceholder = !this.props['aria-labelledby']
+                    ? (Array.isArray(this.props.placeholder)
+                        ? this.props.placeholder.filter(Boolean).join(' ~ ')
+                        : (this.props.placeholder ? String(this.props.placeholder) : undefined))
+                    : undefined;
+                return {
+                    ...(ownLabel || fallbackPlaceholder ? { label: ownLabel || fallbackPlaceholder } : {}),
+                    disabled: Boolean(this.props.disabled),
+                };
+            },
+            getState: () => ({
+                value: formatCurrentValue(),
+                open: Boolean(this.state.panelShow),
+                pickerType: type,
+            }),
+            actions: {
+                ...(!this.props.needConfirm && !this.props.inputReadOnly
+                    ? {
+                        setValue: {
+                            description: /range/i.test(type)
+                                ? 'Set date range using two formatted dates separated by the range separator (e.g. "2026-01-01 ~ 2026-01-07")'
+                                : 'Set date value using a formatted date string or ISO date string',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    value: { type: 'string' as const },
+                                },
+                                required: ['value'],
+                            },
+                            execute: input => {
+                                if (this.props.disabled) {
+                                    throw new Error('DatePicker is disabled.');
+                                }
+                                if (this.props.needConfirm || this.props.inputReadOnly) {
+                                    throw new Error('DatePicker requires panel confirmation or is inputReadOnly.');
+                                }
+                                const raw = String(input.value ?? '').trim();
+                                if (!raw) {
+                                    if (this.props.showClear === false) {
+                                        throw new Error('DatePicker cannot be cleared when showClear is false.');
+                                    }
+                                    this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
+                                    return;
+                                }
+                                const isRange = /range/i.test(type);
+                                let normalizedInput = raw;
+                                let parsed = this.props.multiple
+                                    ? this.foundation.parseMultipleInput(normalizedInput, ',', true)
+                                    : this.foundation.parseInput(normalizedInput);
+                                if ((!parsed || parsed.length === 0) && !this.props.multiple && !isRange) {
+                                    if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(raw)) {
+                                        const isoDate = parseAgentDate(raw);
+                                        if (isoDate) {
+                                            const formatToken = this.props.format || getDefaultFormatTokenByType(type);
+                                            const formatted = (this.foundation as any).localeFormat(isoDate, formatToken);
+                                            if (typeof formatted === 'string' && formatted.length > 0) {
+                                                normalizedInput = formatted;
+                                                parsed = this.foundation.parseInput(normalizedInput);
+                                            }
+                                        }
+                                    }
+                                }
+                                if (!parsed || parsed.length === 0 || (isRange && parsed.length !== 2)) {
+                                    throw new Error(`Invalid date value: "${raw}".`);
+                                }
+                                if ((this.foundation as any)._someDateDisabled(parsed, parsed)) {
+                                    throw new Error(`Date "${raw}" is disabled.`);
+                                }
+                                this.foundation.handleInputChange(normalizedInput, createSyntheticAgentEvent());
+                                if (this.state.panelShow) {
+                                    this.foundation.closePanel();
+                                }
+                            },
+                        },
+                    }
+                    : {}),
+                ...(this.props.showClear !== false
+                    ? {
+                        clear: {
+                            description: 'Clear the selected date',
+                            execute: () => {
+                                if (this.props.disabled) {
+                                    throw new Error('DatePicker is disabled.');
+                                }
+                                if (this.props.showClear === false) {
+                                    throw new Error('DatePicker cannot be cleared when showClear is false.');
+                                }
+                                this.foundation.handleRangeInputClear(createSyntheticAgentEvent());
+                            },
+                        },
+                    }
+                    : {}),
+                open: {
+                    description: 'Open the date picker panel',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('DatePicker is disabled.');
+                        }
+                        if (!this.state.panelShow) {
+                            this.foundation.open();
+                        }
+                    },
+                },
+                close: {
+                    description: 'Close the date picker panel',
+                    execute: () => {
+                        if (this.state.panelShow) {
+                            this.foundation.closePanel();
+                        }
+                    },
+                },
+            },
+        };
+    };
+
     render() {
         const { style, className, prefixCls, type, ...rest } = this.props;
         const outerProps = {
@@ -919,8 +1058,11 @@ export default class DatePicker extends BaseComponent<DatePickerProps, DatePicke
         const inner = this.renderInner(pick(this.props, innerPropKeys));
         const wrappedInner = this.wrapPopover(inner);
 
-        return <div {...outerProps}>
-            {wrappedInner}
-        </div>;
+        return (
+            <div {...outerProps}>
+                {wrappedInner}
+                <AgentComponent getAdapter={this.getAgentAdapter} />
+            </div>
+        );
     }
 }

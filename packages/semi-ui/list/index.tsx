@@ -11,6 +11,8 @@ import { Row } from '../grid';
 import Spin from '../spin';
 import ListContext, { Grid } from './list-context';
 import BaseComponent from '../_base/baseComponent';
+import { AgentComponent } from '@ui-connect/core';
+import { extractAgentText } from '../_utils/agent';
 
 export type { ListItemProps } from './item';
 
@@ -67,6 +69,8 @@ class List<T = any> extends BaseComponent<ListProps<T>> {
         onRightClick: noop,
         onClick: noop,
     };
+
+    rootRef = React.createRef<HTMLDivElement>();
 
     renderEmpty = () => {
         const { emptyContent } = this.props;
@@ -160,7 +164,7 @@ class List<T = any> extends BaseComponent<ListProps<T>> {
             childrenList = this.renderEmpty();
         }
         return (
-            <div className={wrapperCls} style={style} {...this.getDataAttr(rest)}>
+            <div ref={this.rootRef} className={wrapperCls} style={style} {...this.getDataAttr(rest)}>
                 {header ? (
                     <div className={`${cssClasses.PREFIX}-header`} x-semi-prop="header">
                         {header}
@@ -183,9 +187,26 @@ class List<T = any> extends BaseComponent<ListProps<T>> {
                     </div>
                 ) : null}
                 {loadMore ? loadMore : null}
+                <AgentComponent
+                    getAdapter={this.getAgentAdapter}
+                />
             </div>
         );
     }
+
+    getAgentAdapter = () => ({
+        type: 'list',
+        getElement: () => this.rootRef.current,
+        getMeta: () => ({
+            label: extractAgentText(this.props.header) || undefined,
+        }),
+        getState: () => ({
+            count: Array.isArray(this.props.dataSource)
+                ? this.props.dataSource.length
+                : React.Children.count(this.props.children),
+            loading: Boolean(this.props.loading),
+        }),
+    });
 }
 
 export default List;

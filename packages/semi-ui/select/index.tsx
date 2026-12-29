@@ -32,6 +32,8 @@ import { getUuidShort } from '@douyinfe/semi-foundation/utils/uuid';
 import '@douyinfe/semi-foundation/select/select.scss';
 import type { Locale } from '../locale/interface';
 import type { Position, TooltipProps } from '../tooltip';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText, resolveAgentOption, toAgentSerializable } from '../_utils/agent';
 export type { OptionProps } from './option';
 export type { OptionGroupProps } from './optionGroup';
 export type { VirtualRowProps } from './virtualRow';
@@ -724,6 +726,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         }
         return (
             <Input
+                data-agent-ignore="true"
                 ref={this.inputRef as any}
                 size={size}
                 aria-activedescendant={focusIndex !== -1 ? `${this.selectID}-option-${focusIndex}` : ''}
@@ -775,7 +778,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         };
 
         return (
-            <div className={wrapperCls}>
+            <div className={wrapperCls} data-agent-ignore="true">
                 <Input
                     ref={this.dropdownInputRef}
                     prefix={<IconSearch></IconSearch>}
@@ -1515,9 +1518,259 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
                 {...this.getDataAttr(rest)}
             >
                 {inner}
+                <AgentComponent getAdapter={this.getAgentAdapter} />
             </div>
         );
     }
+
+    getAgentAdapter = () => {
+        const resolveSelectedValues = () => {
+            const values = Array.from(this.state.selections.values()).map(item =>
+                toAgentSerializable(item?.value)
+            );
+            return this.props.multiple ? values : (values[0] ?? null);
+        };
+        const findOptionByInput = (target: unknown) =>
+            resolveAgentOption(
+                (this.state.options || []).filter(opt => !opt._inputCreateOnly),
+                target,
+                opt => opt.value,
+                opt => extractAgentText(opt.label),
+                'Option'
+            ) ??
+            resolveAgentOption(
+                Array.from(this.state.selections.values()),
+                target,
+                opt => opt.value,
+                opt => extractAgentText(opt.label),
+                'Option'
+            );
+
+        return {
+            type: 'select',
+            getElement: () => ({
+                root: this.triggerRef.current,
+                overlay: this.optionContainerEl.current,
+            }),
+            getMeta: () => {
+                const ownLabel = this.props['aria-label'] || extractAgentText(this.props.insetLabel);
+                const fallbackPlaceholder = !this.props['aria-labelledby'] ? extractAgentText(this.props.placeholder) : undefined;
+                return {
+                    ...(ownLabel || fallbackPlaceholder ? { label: ownLabel || fallbackPlaceholder } : {}),
+                    disabled: Boolean(this.props.disabled),
+                    pending: Boolean(this.props.loading),
+                };
+            },
+            getState: () => ({
+                value: resolveSelectedValues(),
+                open: Boolean(this.state.isOpen),
+                ...(this.props.filter && this.state.inputValue ? { searchValue: this.state.inputValue } : {}),
+                ...(this.props.multiple ? { multiple: true } : {}),
+                ...(this.props.multiple && typeof this.props.max === 'number' ? { max: this.props.max } : {}),
+            }),
+            getItems: () =>
+                (this.state.options || [])
+                    .filter(opt => !opt._inputCreateOnly && opt._show !== false)
+                    .map(opt => ({
+                        value: toAgentSerializable(opt.value),
+                        label: extractAgentText(opt.label) ?? String(opt.value ?? ''),
+                        ...(opt.disabled ? { disabled: true } : {}),
+                    })),
+            actions: {
+                setValue: {
+                    description: this.props.multiple
+                        ? 'Set selected option values (array of option values or labels)'
+                        : 'Select an option by its value or label',
+                    inputSchema: {
+                        type: 'object' as const,
+                        properties: {
+                            value: this.props.multiple
+                                ? {
+                                    type: 'array' as const,
+                                    items: {
+                                        type: ['string', 'number'] as const,
+                                        description: 'Option value (string or number) or label',
+                                    },
+                                }
+                                : {
+                                    type: ['string', 'number'] as const,
+                                    description: 'Option value (string or number) or label',
+                                },
+                        },
+                        required: ['value'],
+                    },
+                    execute: (input: Record<string, unknown>) => {
+                        if (this.props.disabled) {
+                            throw new Error('Select is disabled.');
+                        }
+                        const targets = this.props.multiple
+                            ? (Array.isArray(input.value) ? input.value : [input.value])
+                            : [input.value];
+                        const maxLimit = this.props.multiple && typeof this.props.max === 'number'
+                            ? this.props.max
+                            : undefined;
+                        const nextSelections = new Map<any, any>();
+                        const prevSelections = new Map<any, any>(this.state.selections);
+                        for (const target of targets) {
+                            if (target === null || target === undefined) {
+                                continue;
+                            }
+                            const matched = findOptionByInput(target);
+                            let candidate: any;
+                            if (matched) {
+                                const alreadySelected = Boolean(this.props.multiple && prevSelections.has(matched.label));
+                                if (matched.disabled && !alreadySelected) {
+                                    throw new Error(`Option "${String(target)}" is disabled.`);
+                                }
+                                candidate = { ...matched };
+                            } else if (this.props.allowCreate) {
+                                candidate = { value: target, label: String(target), _inputCreateOnly: true };
+                            } else {
+                                throw new Error(`Option "${String(target)}" not found.`);
+                            }
+                            if (
+                                maxLimit !== undefined &&
+                                !nextSelections.has(candidate.label) &&
+                                nextSelections.size >= maxLimit
+                            ) {
+                                const exceedOption = { ...candidate };
+                                delete exceedOption._scrollIndex;
+                                this.adapter.notifyMaxLimit(exceedOption);
+                                throw new Error(`Cannot select more than ${maxLimit} option(s).`);
+                            }
+                            nextSelections.set(candidate.label, candidate);
+                        }
+
+                        if (!this.props.multiple) {
+                            const selected = Array.from(nextSelections.values())[0];
+                            if (!selected) {
+                                throw new Error('Select value is required.');
+                            }
+                            if (selected._inputCreateOnly) {
+                                this.adapter.notifyCreate(selected);
+                            }
+                            (this.foundation as any)._notifySelect(selected.value, selected);
+                            // Notify before updating uncontrolled state so React 16 unbatched setState does not erase the diff.
+                            (this.foundation as any)._notifyChange(nextSelections);
+                            if (!('value' in this.props)) {
+                                this.adapter.updateSelection(nextSelections);
+                                this.foundation.updateOptionsActiveStatus(nextSelections);
+                            }
+                            if (this.state.isOpen) {
+                                this.foundation.close();
+                            }
+                            return;
+                        }
+
+                        // Reject removing already-selected disabled options (their tags are not closable by humans).
+                        for (const [labelKey, prevOpt] of prevSelections.entries()) {
+                            if (!nextSelections.has(labelKey)) {
+                                const liveOption = (this.state.options || []).find(
+                                    opt => opt.value === prevOpt.value || opt.label === labelKey
+                                );
+                                if (prevOpt.disabled || liveOption?.disabled) {
+                                    throw new Error(`Option "${String(prevOpt.value ?? labelKey)}" is disabled and cannot be removed.`);
+                                }
+                            }
+                        }
+                        for (const [labelKey, prevOpt] of prevSelections.entries()) {
+                            if (!nextSelections.has(labelKey)) {
+                                (this.foundation as any)._notifyDeselect(prevOpt.value, prevOpt);
+                            }
+                        }
+                        for (const [labelKey, nextOpt] of nextSelections.entries()) {
+                            if (!prevSelections.has(labelKey)) {
+                                if (nextOpt._inputCreateOnly) {
+                                    this.adapter.notifyCreate(nextOpt);
+                                }
+                                (this.foundation as any)._notifySelect(nextOpt.value, nextOpt);
+                            }
+                        }
+                        // Notify before updating uncontrolled state so React 16 unbatched setState does not erase the diff.
+                        (this.foundation as any)._notifyChange(nextSelections);
+                        if (!('value' in this.props)) {
+                            this.adapter.updateSelection(nextSelections);
+                            this.foundation.updateOverflowItemCount(nextSelections.size);
+                            this.foundation.updateOptionsActiveStatus(nextSelections);
+                        }
+                    },
+                },
+                clear: {
+                    description: 'Clear current selection',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('Select is disabled.');
+                        }
+                        if (this.props.filter && this.props.searchPosition === strings.SEARCH_POSITION_TRIGGER) {
+                            this.foundation.clearInput(createSyntheticAgentEvent(this.triggerRef.current) as any);
+                        }
+                        const emptySelections = new Map();
+                        (this.foundation as any)._notifyChange(emptySelections);
+                        if (!('value' in this.props)) {
+                            this.adapter.updateSelection(emptySelections);
+                            this.foundation.updateOptionsActiveStatus(emptySelections);
+                        }
+                        this.adapter.notifyClear();
+                        if (this.state.isOpen) {
+                            this.adapter.rePositionDropdown();
+                        }
+                    },
+                },
+                ...(this.props.filter
+                    ? {
+                        search: {
+                            description: 'Search options by keyword (triggers filtering or remote onSearch)',
+                            inputSchema: {
+                                type: 'object' as const,
+                                properties: {
+                                    query: {
+                                        type: 'string' as const,
+                                        description: 'Search keyword',
+                                    },
+                                },
+                                required: ['query'],
+                            },
+                            execute: (input: Record<string, unknown>) => {
+                                if (this.props.disabled) {
+                                    throw new Error('Select is disabled.');
+                                }
+                                if (!this.props.filter) {
+                                    throw new Error('Select search is not enabled.');
+                                }
+                                const query = String(input.query ?? input.value ?? '');
+                                if (!this.state.isOpen) {
+                                    this.foundation.open();
+                                }
+                                this.foundation.handleInputChange(
+                                    query,
+                                    createSyntheticAgentEvent(this.triggerRef.current) as any
+                                );
+                            },
+                        },
+                    }
+                    : {}),
+                open: {
+                    description: 'Open the dropdown menu',
+                    execute: () => {
+                        if (this.props.disabled) {
+                            throw new Error('Select is disabled.');
+                        }
+                        if (!this.state.isOpen) {
+                            this.foundation.open();
+                        }
+                    },
+                },
+                close: {
+                    description: 'Close the dropdown menu',
+                    execute: () => {
+                        if (this.state.isOpen) {
+                            this.foundation.close();
+                        }
+                    },
+                },
+            },
+        };
+    };
 
     render() {
         const { direction } = this.context;
@@ -1541,6 +1794,7 @@ class Select<T = BasicSelectValue> extends BaseComponent<SelectProps<T>, SelectS
         // Combine internal optionKey with user-provided rePosKey
         // When either changes, the dropdown will reposition
         const popoverRePosKey = rePosKey !== undefined ? `${optionKey}-${rePosKey}` : optionKey;
+
         return (
             <Popover
                 getPopupContainer={getPopupContainer}

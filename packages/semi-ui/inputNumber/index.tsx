@@ -16,6 +16,8 @@ import { isNaN, isString, noop } from 'lodash';
 import { ArrayElement } from '../_base/base';
 import LocaleConsumer from '../locale/localeConsumer';
 import { Locale } from '../locale/interface';
+import { AgentComponent } from '@ui-connect/core';
+import { createSyntheticAgentEvent, extractAgentText, isAgentSecretProp } from '../_utils/agent';
 
 export interface ScientificNotationConfig {
     /** Number of digits threshold to trigger scientific notation display */
@@ -245,6 +247,7 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
     }
 
     inputNode: HTMLInputElement;
+    wrapperRef: React.RefObject<HTMLDivElement>;
     clickUpOrDown: boolean;
     cursorStart!: number;
     cursorEnd!: number;
@@ -256,6 +259,7 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
         super(props);
         this.foundation = new InputNumberFoundation(this.adapter);
         this.inputNode = null;
+        this.wrapperRef = React.createRef();
         this.clickUpOrDown = false;
 
         // Initialize state with formatted value to ensure formatter is applied on first render.
@@ -567,10 +571,20 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
             ariaProps['aria-valuemin'] = min;
         }
 
+        const {
+            'data-agent-secret': agentSecret,
+            'data-agent-ignore': agentIgnore,
+            ...inputRest
+        } = rest as Record<string, unknown>;
+        const isDirectSecret = isAgentSecretProp(agentSecret);
+
         const input = (
             <div
+                ref={this.wrapperRef}
                 className={inputNumberCls}
                 style={style}
+                {...(agentIgnore !== undefined ? { 'data-agent-ignore': agentIgnore } : {})}
+                {...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {})}
                 onMouseMove={e => this.handleInputMouseMove(e)}
                 onMouseEnter={e => this.handleInputMouseEnter(e)}
                 onMouseLeave={e => this.handleInputMouseLeave(e)}
@@ -578,7 +592,9 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                 <Input
                     role="spinbutton"
                     {...ariaProps}
-                    {...rest}
+                    {...(inputRest as Record<string, any>)}
+                    data-agent-ignore="true"
+                    {...(isDirectSecret ? { 'data-agent-secret': agentSecret } : {})}
                     size={size}
                     disabled={disabled}
                     ref={this.setInputRef}
@@ -592,10 +608,91 @@ class InputNumber extends BaseComponent<InputNumberProps, InputNumberState> {
                 {(hideButtons || innerButtons) ? null : (
                     buttons
                 )}
+                <AgentComponent
+                    getAdapter={this.getAgentAdapter}
+                />
             </div>
         );
         return input;
     }
+
+    getAgentAdapter = () => ({
+        type: 'input-number',
+        getElement: () => this.wrapperRef.current || this.inputNode,
+        getMeta: () => ({
+            label: this.props['aria-label'] || extractAgentText(this.props.insetLabel),
+            disabled: Boolean(this.props.disabled || this.props.readonly || this.props.readOnly),
+            ...(isAgentSecretProp((this.props as Record<string, unknown>)['data-agent-secret']) ? { secret: true } : {}),
+        }),
+        getState: () => ({
+            value: this.state.number ?? (this.state.value === '' ? null : this.state.value),
+            ...(this.props.min !== -Infinity && this.props.min !== undefined ? { min: this.props.min } : {}),
+            ...(this.props.max !== Infinity && this.props.max !== undefined ? { max: this.props.max } : {}),
+        }),
+        actions: {
+            setValue: {
+                description: 'Set the numeric value',
+                inputSchema: {
+                    type: 'object' as const,
+                    properties: {
+                        value: { type: 'number' as const },
+                    },
+                    required: ['value'],
+                },
+                execute: input => {
+                    this.commitAgentValue(input.value);
+                },
+            },
+            clear: {
+                description: 'Clear the numeric value',
+                execute: () => {
+                    this.commitAgentValue('');
+                },
+            },
+        },
+    });
+
+    commitAgentValue = (rawInput: unknown) => {
+        if (this.props.disabled || this.props.readonly || this.props.readOnly) {
+            throw new Error('InputNumber is disabled or read-only.');
+        }
+        if (rawInput === null || rawInput === undefined || rawInput === '') {
+            if (this.state.focusing) {
+                this.adapter.setFocusing(false);
+            }
+            const syntheticEvent = createSyntheticAgentEvent(
+                this.inputNode,
+                { value: '' }
+            ) as React.ChangeEvent<HTMLInputElement>;
+            if (!this.isControlled('value')) {
+                this.adapter.setNumber(null);
+                this.adapter.setValue('');
+            }
+            this.adapter.notifyChange('', syntheticEvent);
+            return;
+        }
+        const rawValue = typeof rawInput === 'number' ? rawInput : String(rawInput);
+        const parsedNum = this.foundation.doParse(rawValue, false, true, true);
+        if (typeof parsedNum !== 'number' || !Number.isFinite(parsedNum)) {
+            throw new Error(`Invalid InputNumber value: "${String(rawInput)}".`);
+        }
+        if (this.state.focusing) {
+            this.adapter.setFocusing(false);
+        }
+        const formattedValue = this.foundation.doFormat(parsedNum, true, true);
+        const syntheticEvent = createSyntheticAgentEvent(
+            this.inputNode,
+            { value: formattedValue }
+        ) as React.ChangeEvent<HTMLInputElement>;
+        // Notify directly with parsedNum so custom parsers are not invoked a second time
+        // and notifyNumberChange compares against the previous number before setState.
+        this.adapter.notifyChange(parsedNum, syntheticEvent);
+        this.foundation.notifyNumberChange(parsedNum, syntheticEvent);
+        if (!this.isControlled('value')) {
+            this.adapter.setNumber(parsedNum);
+            this.adapter.setValue(formattedValue);
+        }
+    };
 }
 
 export default forwardStatics(
