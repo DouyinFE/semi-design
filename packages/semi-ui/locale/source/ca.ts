@@ -162,8 +162,8 @@ const local: Locale = {
         clear: 'Esborra',
         selectAll: 'Selecciona-ho tot',
         clearSelectAll: 'Desmarca-ho tot',
-        total: 'Total d\'articles: {total} $',
-        selected: 'Articles seleccionats: {total} $',
+        total: 'Total d\'articles: ${total}',
+        selected: 'Articles seleccionats: ${total}',
     },
     Form: {
         optional: '(opcional)',

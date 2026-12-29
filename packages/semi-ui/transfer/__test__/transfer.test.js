@@ -3,6 +3,8 @@ import { spy } from 'sinon';
 import { BASE_CLASS_PREFIX } from '@douyinfe/semi-foundation/base/constants';
 
 import Transfer from '../index';
+import LocaleProvider from '../../locale/localeProvider';
+import ca from '../../locale/source/ca';
 
 const defaultItems = [
     {
@@ -162,6 +164,20 @@ describe(`Transfer`, () => {
         const wrapper = getTransfer(props);
         expect(wrapper.hasClass('test')).toEqual(true);
         expect(wrapper.find('div.test')).toHaveStyle('color', 'red');
+    });
+
+    it('renders total and selected counts in Catalan', () => {
+        const wrapper = mount(
+            <LocaleProvider locale={ca}>
+                <Transfer dataSource={defaultItems} defaultValue={['1']} />
+            </LocaleProvider>
+        );
+        try {
+            expect(wrapper.text()).toContain("Total d'articles: 2");
+            expect(wrapper.text()).toContain('Articles seleccionats: 1');
+        } finally {
+            wrapper.unmount();
+        }
     });
 
     it('defaultValue effective', () => {
