@@ -139,26 +139,24 @@ class DropdownItemInner extends BaseComponent<DropdownItemProps & { innerRef?: R
         }
         const hasClick = typeof this.props.onClick === 'function';
         return (
-            <>
-                <li role="menuitem" tabIndex={-1} aria-disabled={disabled} {...events} onKeyDown={onKeyDown}
-                    ref={(node: HTMLLIElement) => {
-                        this.itemRef.current = node;
-                        forwardRef(node);
-                        if (typeof innerRef === 'function') {
-                            innerRef(node);
-                        } else if (innerRef && typeof innerRef === 'object') {
-                            (innerRef as React.MutableRefObject<HTMLLIElement>).current = node;
-                        }
-                    }} className={itemclass} style={style} {...this.getDataAttr(this.props)}>
-                    {tick}
-                    {iconContent}
-                    {children}
-                </li>
+            <li role="menuitem" tabIndex={-1} aria-disabled={disabled} {...events} onKeyDown={onKeyDown}
+                ref={(node: HTMLLIElement) => {
+                    this.itemRef.current = node;
+                    forwardRef(node);
+                    if (typeof innerRef === 'function') {
+                        innerRef(node);
+                    } else if (innerRef && typeof innerRef === 'object') {
+                        (innerRef as React.MutableRefObject<HTMLLIElement>).current = node;
+                    }
+                }} className={itemclass} style={style} {...this.getDataAttr(this.props)}>
+                {tick}
+                {iconContent}
+                {children}
                 <AgentComponent
                     enabled={hasClick || Boolean(disabled)}
                     getAdapter={this.getAgentAdapter}
                 />
-            </>
+            </li>
         );
     }
 
