@@ -393,10 +393,20 @@ export default class TreeSelectFoundation<P = Record<string, any>, S = Record<st
                 loadingKeys: newLoadingKeys,
             } as any);
             resolve();
+        }, error => {
+            this._clearLoadingKey(key);
+            throw error;
         });
         return {
             loadingKeys: loadingKeys.add(key),
         };
+    }
+
+    // After a failed load the node is neither loading nor loaded, so expanding it again can retry
+    _clearLoadingKey(key: string) {
+        const loadingKeys = new Set(this.getState('loadingKeys')) as Set<string>;
+        loadingKeys.delete(key);
+        this._adapter.setState({ loadingKeys } as any);
     }
 
     /* istanbul ignore next */

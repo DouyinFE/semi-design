@@ -238,7 +238,7 @@ export interface CascaderAdapter extends DefaultAdapter<BasicCascaderProps, Basi
     notifyBlur: (e: any) => void;
     notifyDropdownVisibleChange: (visible: boolean) => void;
     toggleHovering: (bool: boolean) => void;
-    notifyLoadData: (selectedOpt: BasicCascaderData[], callback: (data?: BasicEntities) => void) => void;
+    notifyLoadData: (selectedOpt: BasicCascaderData[], callback: (data?: BasicEntities) => void, onFail?: () => void) => void;
     notifyOnLoad: (newLoadedKeys: Set<string>, data: BasicCascaderData) => void;
     notifyListScroll: (e: any, panel: BasicScrollPanelProps) => void;
     notifyOnExceed: (data: BasicEntity[]) => void;
@@ -795,6 +795,14 @@ export default class CascaderFoundation extends BaseFoundation<CascaderAdapter, 
         });
     }
 
+    // After a failed load the option is neither loading nor loaded, so clicking it again can retry
+    handleNodeLoadFail(item: BasicEntity | BasicData) {
+        const loadingKeys = new Set(this._adapter.getLoadingKeyRefValue());
+        loadingKeys.delete(item.key);
+        this._adapter.updateLoadingKeyRefValue(loadingKeys);
+        this._adapter.updateStates({ loadingKeys, loading: false });
+    }
+
     notifyIfLoadData(item: BasicEntity | BasicData) {
         const { data, key } = item;
         this._adapter.updateStates({ loading: false });
@@ -810,7 +818,7 @@ export default class CascaderFoundation extends BaseFoundation<CascaderAdapter, 
             const newLoadingKeys = loadingKeys.add(key);
             this._adapter.updateLoadingKeyRefValue(newLoadingKeys);
             this._adapter.updateStates({ loadingKeys: newLoadingKeys });
-            this._adapter.notifyLoadData(optionPath, this.handleNodeLoad.bind(this, item));
+            this._adapter.notifyLoadData(optionPath, this.handleNodeLoad.bind(this, item), this.handleNodeLoadFail.bind(this, item));
         }
     }
 
