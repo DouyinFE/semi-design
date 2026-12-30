@@ -53,6 +53,26 @@ compile({
 });
 ```
 
+### Browser and Web Worker
+
+Use the browser entry with a bundler that resolves the browser build of Dart Sass.
+Run the synchronous compiler in a worker to keep the editor responsive.
+
+```ts
+import { createCompiler } from '@douyinfe/semi-scss-compile/browser';
+
+// styles maps component paths such as "button/button.scss" and "icons/icons.scss"
+// to their contents. theme maps theme filenames such as "index.scss" to SCSS.
+const compile = createCompiler(styles, theme);
+const css = compile('expanded');
+const minCss = compile('compressed');
+```
+
+Provide the complete Foundation and icon styles for one version. The order of the
+component keys determines the CSS cascade. Both entry points use `prepareScssMap`
+for imports, component overrides and custom SCSS. The browser entry resolves Sass
+imports in memory and leaves the input files unchanged.
+
 ### Advanced API
 
 ```js

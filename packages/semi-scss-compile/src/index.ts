@@ -28,3 +28,5 @@ export {
     writeFile
 };
 
+export { prepareScssMap } from './utils/prepareScssMap';
+export type { ScssFiles, ScssMap } from './utils/prepareScssMap';
