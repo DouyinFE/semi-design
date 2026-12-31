@@ -8,8 +8,8 @@ const local: Locale = {
     Pagination: {
         pageSize: 'Elemente pro Seite: ${pageSize}',
         total: 'Seiten gesamt: ${total}',
-        jumpTo: 'Springen zu',
-        page: ' Seiten',
+        jumpTo: 'Gehe zu Seite',
+        page: '',
     },
     Modal: {
         confirm: 'Bestätigen',
@@ -26,7 +26,7 @@ const local: Locale = {
     TimePicker: {
         placeholder: {
             time: 'Zeit auswählen',
-            timeRange: 'Einen Zeitintervall auswählen',
+            timeRange: 'Zeitraum auswählen',
         },
         begin: 'Startzeit',
         end: 'Endzeit',
@@ -106,16 +106,16 @@ const local: Locale = {
     },
     Table: {
         emptyText: 'Kein Ergebnis',
-        pageText: 'Anzeigen ${currentStart} bis ${currentEnd} von ${total}',
+        pageText: 'Einträge ${currentStart} bis ${currentEnd} von ${total}',
         descend: 'Klicken, um absteigend zu sortieren',
         ascend: 'Klicken, um aufsteigend zu sortieren',
-        cancelSort: 'Sortierung abbrechen',
+        cancelSort: 'Sortierung aufheben',
         confirmFilter: 'OK',
         resetFilter: 'Zurücksetzen',
     },
     Select: {
         emptyText: 'Kein Ergebnis',
-        createText: 'Kreieren',
+        createText: 'Erstellen',
     },
     Tree: {
         emptyText: 'Kein Ergebnis',
@@ -128,22 +128,25 @@ const local: Locale = {
         emptyText: 'Kein Ergebnis',
     },
     Calendar: {
-        allDay: 'Den ganzen Tag',
+        allDay: 'Ganztägig',
         AM: '${time} AM',
         PM: '${time} PM',
         datestring: '',
-        remaining: '${remained} mehr',
+        remaining: '${remained} weitere',
     },
     Upload: {
-        mainText: 'Klicken Sie auf Datei hochladen oder ziehen Sie die Datei hierher',
+        mainText: 'Klicken Sie zum Hochladen oder ziehen Sie die Datei hierher',
         illegalTips: 'Dieser Dateityp wird nicht unterstützt',
-        legalTips: 'Freigeben und Hochladen starten',
+        legalTips: 'Loslassen, um hochzuladen',
         retry: 'Wiederholen',
         replace: 'Datei ersetzen',
         clear: 'Löschen',
         selectedFiles: 'Ausgewählte Dateien',
-        illegalSize: 'Illegale Dateigröße',
+        illegalSize: 'Ungültige Dateigröße',
         fail: 'Hochladen fehlgeschlagen',
+        cropTitle: 'Bild zuschneiden',
+        cropOk: 'OK',
+        cropCancel: 'Abbrechen',
     },
     TreeSelect: {
         searchPlaceholder: 'Suchen',
@@ -157,7 +160,7 @@ const local: Locale = {
     Transfer: {
         emptyLeft: 'Keine Daten',
         emptySearch: 'Keine Suchergebnisse',
-        emptyRight: 'Keine Inhalte, links kontrollieren',
+        emptyRight: 'Keine Inhalte, bitte links auswählen',
         placeholder: 'Suchen',
         clear: 'Löschen',
         selectAll: 'Alles auswählen',
@@ -175,9 +178,9 @@ const local: Locale = {
         prevTip: 'Zurück',
         nextTip: 'Weiter',
         zoomInTip: 'Vergrößern',
-        zoomOutTip: 'herauszoomen',
+        zoomOutTip: 'Verkleinern',
         rotateTip: 'Drehen',
-        downloadTip: 'herunterladen',
+        downloadTip: 'Herunterladen',
         adaptiveTip: 'An die Seite anpassen',
         originTip: 'Originalgröße',
     },
@@ -185,7 +188,7 @@ const local: Locale = {
         deleteConfirm: 'Möchten Sie diesen Chat wirklich löschen?',
         clearContext: 'Der Kontext wurde gelöscht',
         copySuccess: 'Erfolgreich kopiert',
-        stop: 'stoppen',
+        stop: 'Stoppen',
         copy: 'Kopieren',
         copied: 'Kopiert',
         dropAreaText: 'Datei hier ablegen',
@@ -206,7 +209,7 @@ const local: Locale = {
         rateChange: 'Geschwindigkeit auf ${rate} wechseln',
         qualityChange: 'Qualität auf ${quality} wechseln',
         routeChange: 'Route auf ${route} wechseln',
-        mirror: 'Spiegel',
+        mirror: 'Spiegeln',
         cancelMirror: 'Spiegelung aufheben',
         loading: 'Wird geladen...',
         stall: 'Laden fehlgeschlagen',
@@ -216,12 +219,12 @@ const local: Locale = {
     AIChatDialogue: {
         delete: 'Löschen',
         deleteConfirm: 'Möchten Sie diese Nachricht wirklich löschen?',
-        deleteContent: 'Diese Nachricht wird unwiederruflich gelöscht.',
+        deleteContent: 'Diese Nachricht wird unwiderruflich gelöscht.',
         copySuccess: 'Erfolgreich kopiert',
         loading: 'Wird geladen...',
         reasoning: {
-            completed: 'Verarbeitung abgeschlossen',
-            thinking: 'Wird verarbeitet...'
+            completed: 'Nachdenken abgeschlossen',
+            thinking: 'Denkt nach...'
         },
         annotationText: 'Informationselemente'
     },
@@ -234,7 +237,7 @@ const local: Locale = {
     AIChatInput: {
         template: 'Vorlage',
         configure: 'Konfigurieren',
-        selected: 'Ausgewählt ${count} Elemente',
+        selected: 'Elemente ausgewählt: ${count}',
     },
     Sidebar: {
         close: 'Schließen',
@@ -244,7 +247,7 @@ const local: Locale = {
         validateFailInfo: 'Verifizierung fehlgeschlagen, bitte erneut hochladen',
         uploadFailInfo: 'Upload fehlgeschlagen, bitte erneut versuchen',
         uploadImgInfo: 'Klicken Sie zum Hochladen des Bildes oder ziehen Sie es hierher',
-        defaultMcpInfo: "Voreingestelltes MCP, kann nicht geschlossen werden",
+        defaultMcpInfo: "Voreingestelltes MCP, kann nicht deaktiviert werden",
         searchPlaceholder: 'Bitte eingeben',
         emptyCustomMcpInfo: 'Keine benutzerdefinierten MCPs bisher',
         newMcpAdd: 'Benutzerdefiniertes MCP',
