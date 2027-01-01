@@ -63,11 +63,13 @@ class DataPartFoundation extends BaseFoundation<DataPartAdapter<DataPartBaseProp
                 return result as HsvaColor;
             }
         } else if (format === 'hex') {
+            value = value.trim();
             // hack chrome bug, format mismatch with w3c.
             if (!value.startsWith('#')) {
                 value = '#' + value;
             }
-            if (/#[\d\w]{6,8}/.test(value)) {
+            // 7 digits are not a color yet, the user is still typing the alpha
+            if (/^#([\da-f]{6}|[\da-f]{8})$/i.test(value)) {
                 return value;
             }
         }
