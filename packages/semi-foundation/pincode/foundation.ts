@@ -42,6 +42,11 @@ class PinCodeFoundation<P = Record<string, any>, S = Record<string, any>> extend
     }
 
     completeSingleInput = async (i: number, singleInputValue: string) => {
+        const valueList = await this._fillSingleInput(i, singleInputValue);
+        this._notifyComplete(valueList);
+    }
+
+    _fillSingleInput = async (i: number, singleInputValue: string) => {
         const isControlledComponent = this._isInProps("value");
         await this._adapter.onCurrentActiveIndexChange(i + 1);
         const valueList = [...this.getState("valueList")];
@@ -54,11 +59,20 @@ class PinCodeFoundation<P = Record<string, any>, S = Record<string, any>> extend
         const count = this.getProp('count');
         if (i + 1 > count - 1) {
             this._adapter.changeSpecificInputFocusState(i, "blur");
-            this.getProp("onComplete")?.(valueList.join(""));
         } else {
             this._adapter.changeSpecificInputFocusState(i + 1, "focus");
         }
+        return valueList;
+    }
 
+    /**
+     * Any input can be the one that completes the code, so check all of them and not only the last one
+     */
+    _notifyComplete = (valueList: PinCodeBaseState['valueList']) => {
+        const value = valueList.join("");
+        if (value.length >= this.getProp("count")) {
+            this.getProp("onComplete")?.(value);
+        }
     }
 
     validateValue = (value: string = "") => {
@@ -89,14 +103,17 @@ class PinCodeFoundation<P = Record<string, any>, S = Record<string, any>> extend
 
         const textWillPaste = e.clipboardData.getData("text");
         const count = this.getProp("count");
+        let valueList: PinCodeBaseState['valueList'];
         for (let i = startInputIndex, charIndex = 0;i < count && charIndex < textWillPaste.length;i++, charIndex++) {
             const currentChar = textWillPaste[charIndex];
             if (this.validateValue(currentChar)) {
-                await this.completeSingleInput(i, currentChar);
+                valueList = await this._fillSingleInput(i, currentChar);
             } else {
                 break;
             }
         }
+        // Once per paste: when pasting over a filled code, it stays filled after every single character
+        valueList && this._notifyComplete(valueList);
     }
 
     handleKeyDownOnSingleInput = (e: KeyboardEvent, index: number) => {
