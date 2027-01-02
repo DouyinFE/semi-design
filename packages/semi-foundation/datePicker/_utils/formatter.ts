@@ -2,7 +2,7 @@
  * @file
  * Date-related formatting display method
  */
-import { format } from 'date-fns';
+import { formatZonedDate } from '../../utils/date-fns-extra';
 import { strings } from '../constants';
 import { BaseValueType } from '../foundation';
 
@@ -46,7 +46,7 @@ export function formatDateValues(
                     .map(v => {
                         if (v) {
                             // console.log(`formatDateValues() -> formatDateValues: ${v}`);
-                            return format(v, formatToken, { locale });
+                            return formatZonedDate(v as Date, formatToken, { locale });
                         } else {
                             return '';
                         }

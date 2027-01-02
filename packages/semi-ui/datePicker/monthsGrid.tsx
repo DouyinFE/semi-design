@@ -6,6 +6,8 @@ import { format as formatFn, addMonths, isSameDay } from 'date-fns';
 
 import MonthsGridFoundation, { MonthInfo, MonthsGridAdapter, MonthsGridDateAdapter, MonthsGridFoundationProps, MonthsGridFoundationState, MonthsGridRangeAdapter, PanelType } from '@douyinfe/semi-foundation/datePicker/monthsGridFoundation';
 import { strings, numbers, cssClasses } from '@douyinfe/semi-foundation/datePicker/constants';
+import { formatZonedDate, toHostSafeTimeDate } from '@douyinfe/semi-foundation/utils/date-fns-extra';
+import isValidTimeZone from '@douyinfe/semi-foundation/datePicker/_utils/isValidTimeZone';
 import { compatibleParse } from '@douyinfe/semi-foundation/datePicker/_utils/parser';
 import { noop, stubFalse } from 'lodash';
 import BaseComponent, { BaseProps } from '../_base/baseComponent';
@@ -440,7 +442,7 @@ export default class MonthsGrid extends BaseComponent<MonthsGridProps, MonthsGri
     }
 
     renderTimePicker(panelType: PanelType, panelDetail: MonthInfo) {
-        const { type, locale, format, hideDisabledOptions, timePickerOpts, dateFnsLocale } = this.props;
+        const { type, locale, format, hideDisabledOptions, timePickerOpts, dateFnsLocale, timeZone } = this.props;
         const { pickerDate } = panelDetail;
         const timePanelCls = classnames(`${prefixCls}-time`);
         const restProps = {
@@ -467,8 +469,8 @@ export default class MonthsGrid extends BaseComponent<MonthsGridProps, MonthsGri
             rangeStart &&
             rangeEnd &&
             isSameDay(
-                (startDate = compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale)),
-                (endDate = compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale))
+                (startDate = compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale, timeZone)),
+                (endDate = compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale, timeZone))
             )
         ) {
             if (panelType === strings.PANEL_TYPE_RIGHT) {
@@ -485,7 +487,7 @@ export default class MonthsGrid extends BaseComponent<MonthsGridProps, MonthsGri
                     ref={current => this.cacheRefCurrent(`timepicker-${panelType}`, current)}
                     panelHeader={placeholder}
                     format={format || strings.FORMAT_TIME_PICKER}
-                    timeStampValue={pickerDate}
+                    timeStampValue={isValidTimeZone(timeZone) ? toHostSafeTimeDate(pickerDate) : pickerDate}
                     onChange={(newTime: { timeStampValue: number }) => this.foundation.handleTimeChange(newTime, panelType)}
                     {...restProps}
                 />
@@ -527,7 +529,7 @@ export default class MonthsGrid extends BaseComponent<MonthsGridProps, MonthsGri
 
     renderSwitch(panelType: PanelType) {
         const { rangeStart, rangeEnd, monthLeft, monthRight } = this.state;
-        const { type, locale, disabledTimePicker, density, dateFnsLocale, insetInput } = this.props;
+        const { type, locale, disabledTimePicker, density, dateFnsLocale, insetInput, timeZone } = this.props;
         // Type: date, dateRange, year, month, inset input no rendering required
         if (!type.includes('Time') || insetInput) {
             return null;
@@ -546,16 +548,16 @@ export default class MonthsGrid extends BaseComponent<MonthsGridProps, MonthsGri
 
         if (panelType === strings.PANEL_TYPE_LEFT) {
             panelDetail = monthLeft;
-            dateText = rangeStart ? formatFn(compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale), FORMAT_SWITCH_DATE) : '';
+            dateText = rangeStart ? formatZonedDate(compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale, timeZone), FORMAT_SWITCH_DATE) : '';
         } else {
             panelDetail = monthRight;
-            dateText = rangeEnd ? formatFn(compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale), FORMAT_SWITCH_DATE) : '';
+            dateText = rangeEnd ? formatZonedDate(compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale, timeZone), FORMAT_SWITCH_DATE) : '';
         }
 
         const { isTimePickerOpen, showDate } = panelDetail;
-        const monthText = showDate ? formatFn(showDate, FORMAT_SWITCH_DATE) : '';
+        const monthText = showDate ? formatZonedDate(showDate, FORMAT_SWITCH_DATE) : '';
 
-        const timeText = showDate ? formatFn(showDate, formatTimePicker) : '';
+        const timeText = showDate ? formatZonedDate(showDate, formatTimePicker) : '';
 
         const showSwitchIcon = ['default'].includes(density);
 

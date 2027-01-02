@@ -3,6 +3,8 @@
  * Various date-related analysis methods
  */
 import { isValid, parseISO, parse, Locale } from 'date-fns';
+import { parseZonedWallDate } from '../../utils/date-fns-extra';
+import isValidTimeZone from './isValidTimeZone';
 
 /**
  * Parsing value to Date object
@@ -11,13 +13,19 @@ export function compatibleParse(
     value: string,
     formatToken?: string,
     baseDate?: Date,
-    locale?: Locale
+    locale?: Locale,
+    timeZone?: string | number
 ): Date | null {
     let result = null;
     if (value) {
         if (formatToken) {
             baseDate = baseDate || new Date();
-            result = parse(value, formatToken, baseDate, { locale });
+            result = isValidTimeZone(timeZone)
+                ? parseZonedWallDate(value, formatToken, baseDate, locale)
+                : null;
+            if (!result) {
+                result = parse(value, formatToken, baseDate, { locale });
+            }
         }
         if (!isValid(result)) {
             result = parseISO(value);

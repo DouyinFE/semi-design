@@ -16,7 +16,7 @@ import { isBefore, isValidDate, getDefaultFormatToken, getFullDateOffset } from 
 import { formatFullDate, WeekStartNumber } from './_utils/getMonthTable';
 import { compatibleParse } from './_utils/parser';
 import { includes, isSet, isEqual, isFunction } from 'lodash';
-import { zonedTimeToUtc } from '../utils/date-fns-extra';
+import { createZonedDate, formatZonedDate, getWallDateParts, getWallTimeMs, zonedTimeToUtc } from '../utils/date-fns-extra';
 import { getDefaultFormatTokenByType } from './_utils/getDefaultFormatToken';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
 import { BaseValueType, DateInputFoundationProps, PresetPosition, ValueType } from './foundation';
@@ -236,10 +236,10 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
         const newSelected = new Set<string>();
         const isMultiple = this._isMultiple();
         if (!isMultiple) {
-            values[0] && newSelected.add(format(values[0] as Date, strings.FORMAT_FULL_DATE));
+            values[0] && newSelected.add(formatZonedDate(values[0] as Date, strings.FORMAT_FULL_DATE));
         } else {
             values.forEach(date => {
-                date && newSelected.add(format(date as Date, strings.FORMAT_FULL_DATE));
+                date && newSelected.add(formatZonedDate(date as Date, strings.FORMAT_FULL_DATE));
             });
         }
         if (refreshPicker) {
@@ -285,8 +285,8 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
 
         // init range
         const formatToken = withTime ? strings.FORMAT_DATE_TIME : strings.FORMAT_FULL_DATE;
-        let rangeStart = values[0] && format(values[0] as Date, formatToken);
-        let rangeEnd = values[1] && format(values[1] as Date, formatToken);
+        let rangeStart = values[0] && formatZonedDate(values[0] as Date, formatToken);
+        let rangeEnd = values[1] && formatZonedDate(values[1] as Date, formatToken);
 
         if (this._isNeedSwap(rangeStart, rangeEnd)) {
             [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
@@ -444,7 +444,7 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
      */
     localeFormat(date: Date, token: string) {
         const dateFnsLocale = this._adapter.getProp('dateFnsLocale');
-        return format(date, token, { locale: dateFnsLocale });
+        return formatZonedDate(date, token, { locale: dateFnsLocale });
     }
 
     /**
@@ -658,16 +658,17 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
      */
     _mergeDateAndTime(date: Date | string, time: Date | string) {
         const dateFnsLocale = this._adapter.getProp('dateFnsLocale');
-        const dateStr = format(
-            isValidDate(date) ? date as Date : compatibleParse(date as string, strings.FORMAT_FULL_DATE, undefined, dateFnsLocale),
+        const timeZone = this.getProp('timeZone');
+        const dateStr = formatZonedDate(
+            isValidDate(date) ? date as Date : compatibleParse(date as string, strings.FORMAT_FULL_DATE, undefined, dateFnsLocale, timeZone),
             strings.FORMAT_FULL_DATE
         );
-        const timeStr = format(
-            isValidDate(time) ? time as Date : compatibleParse(time as string, strings.FORMAT_TIME_PICKER, undefined, dateFnsLocale),
+        const timeStr = formatZonedDate(
+            isValidDate(time) ? time as Date : compatibleParse(time as string, strings.FORMAT_TIME_PICKER, undefined, dateFnsLocale, timeZone),
             strings.FORMAT_TIME_PICKER
         );
         const timeFormat = this.getValidTimeFormat();
-        return compatibleParse(`${dateStr} ${timeStr}`, timeFormat, undefined, dateFnsLocale);
+        return compatibleParse(`${dateStr} ${timeStr}`, timeFormat, undefined, dateFnsLocale, timeZone);
     }
 
     handleRangeSelected(day: MonthDayInfo) {
@@ -727,12 +728,13 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
             }
         }
 
+        const timeZone = this.getProp('timeZone');
         const dateFormat = this.getValidDateFormat();
         // only notify when choose completed
         if (rangeStart || rangeEnd) {
             const [startDate, endDate] = [
-                compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale),
-                compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale),
+                compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale, timeZone),
+                compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale, timeZone),
             ];
             let date: [Date, Date] = [startDate, endDate];
 
@@ -742,7 +744,7 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
                 const endTime = this.getState('monthRight').pickerDate;
                 const start = rangeStart ? this._mergeDateAndTime(rangeStart, startTime) : null;
                 const end = rangeEnd ? this._mergeDateAndTime(rangeEnd, endTime) : null;
-                if (isSameDay(startDate, endDate) && isBefore(end, start)) {
+                if (isSameDay(startDate, endDate) && start && end && getWallTimeMs(end) < getWallTimeMs(start)) {
                     date = [start, start];
                 } else {
                     date = [start, end];
@@ -823,6 +825,7 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
     handleTimeChange(newTime: { timeStampValue: number }, panelType: PanelType) {
         const { rangeEnd, rangeStart } = this.getStates();
         const dateFnsLocale = this.getProp('dateFnsLocale');
+        const timeZone = this.getProp('timeZone');
         const ts = newTime.timeStampValue;
         const type = this.getProp('type');
         const panelDetail = this._getPanelDetail(panelType);
@@ -842,23 +845,22 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
         //     date = pickerDate.getDate();
         // } else
         if (type === 'dateTimeRange' && destRange) {
-            const rangeDate = compatibleParse(destRange, dateFormat, undefined, dateFnsLocale);
-            year = rangeDate.getFullYear();
-            monthNo = rangeDate.getMonth();
-            date = rangeDate.getDate();
+            const rangeDate = compatibleParse(destRange, dateFormat, undefined, dateFnsLocale, timeZone);
+            const rangeParts = getWallDateParts(rangeDate);
+            year = rangeParts.year;
+            monthNo = rangeParts.monthIndex;
+            date = rangeParts.day;
         } else {
-            year = showDate.getFullYear();
-            monthNo = showDate.getMonth();
-            date = showDate.getDate();
+            const showParts = getWallDateParts(showDate);
+            year = showParts.year;
+            monthNo = showParts.monthIndex;
+            date = showParts.day;
         }
 
-        const hours = timeDate.getHours();
-        const minutes = timeDate.getMinutes();
-        const seconds = timeDate.getSeconds();
-        const milSeconds = timeDate.getMilliseconds();
-
-        const dateArgs = [year, monthNo, date, hours, minutes, seconds, milSeconds] as const;
-        const fullValidDate = new Date(...dateArgs);
+        const timeParts = getWallDateParts(timeDate);
+        const fullValidDate = isValidTimeZone(timeZone)
+            ? createZonedDate(year, monthNo, date, timeParts.hour, timeParts.minute, timeParts.second, timeParts.millisecond)
+            : new Date(year, monthNo, date, timeParts.hour, timeParts.minute, timeParts.second, timeParts.millisecond);
 
         if (type === 'dateTimeRange') {
             this.handleShowDateAndTime(panelType, fullValidDate, showDate);
@@ -883,19 +885,19 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
      * @param {Date} timeDate
      */
     _updateTimeInDateRange(panelType: PanelType, timeDate: Date) {
-        const { isControlledComponent, dateFnsLocale } = this.getProps();
+        const { isControlledComponent, dateFnsLocale, timeZone } = this.getProps();
         let rangeStart = this.getState('rangeStart');
         let rangeEnd = this.getState('rangeEnd');
         const dateFormat = this.getValidDateFormat();
         // TODO: Modify a time individually
         if (rangeStart && rangeEnd) {
-            let startDate = compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale);
-            let endDate = compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale);
+            let startDate = compatibleParse(rangeStart, dateFormat, undefined, dateFnsLocale, timeZone);
+            let endDate = compatibleParse(rangeEnd, dateFormat, undefined, dateFnsLocale, timeZone);
             // console.log('_updateTimeInDateRange()', rangeStart, rangeEnd, startDate, endDate);
 
             if (panelType === strings.PANEL_TYPE_RIGHT) {
                 endDate = this._mergeDateAndTime(timeDate, timeDate);
-                rangeEnd = format(endDate, strings.FORMAT_DATE_TIME);
+                rangeEnd = formatZonedDate(endDate, strings.FORMAT_DATE_TIME);
                 if (this._isNeedSwap(rangeStart, rangeEnd)) {
                     [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
                     [startDate, endDate] = [endDate, startDate];
@@ -905,7 +907,7 @@ export default class MonthsGridFoundation extends BaseFoundation<MonthsGridAdapt
                 }
             } else {
                 startDate = this._mergeDateAndTime(timeDate, timeDate);
-                rangeStart = format(startDate, strings.FORMAT_DATE_TIME);
+                rangeStart = formatZonedDate(startDate, strings.FORMAT_DATE_TIME);
                 if (this._isNeedSwap(rangeStart, rangeEnd)) {
                     [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
                     [startDate, endDate] = [endDate, startDate];
