@@ -5,7 +5,8 @@ import {
     zonedTimeToUtc as dateFnsZonedTimeToUtc,
     OptionsWithTZ
 } from 'date-fns-tz';
-import { parse as dateFnsParse } from 'date-fns';
+import { format as dateFnsWallFormat, isValid as isValidFnsDate, Locale, parse as dateFnsParse } from 'date-fns';
+import { enUS } from 'date-fns/locale';
 
 /**
  * Need to be IANA logo without daylight saving time
@@ -154,13 +155,260 @@ const parse = (date: string | number | Date, formatToken: string, options?: any)
     return toDate(date, options);
 };
 
+export interface WallDateParts {
+    year: number;
+    monthIndex: number;
+    day: number;
+    hour: number;
+    minute: number;
+    second: number;
+    millisecond: number
+}
+
+// Tracks wall-clock fields for zoned Dates when the host timezone's DST spring-forward gap prevents a plain
+// local Date from representing the target timezone's valid wall time (e.g. 02:30 Tokyo on a New York host).
+const zonedWallDates = new WeakMap<Date, Date>();
+const zoneFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+const getZoneFormatter = (zone: string) => {
+    let formatter = zoneFormatterCache.get(zone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: zone,
+            hour12: false,
+            era: 'short',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+        });
+        zoneFormatterCache.set(zone, formatter);
+    }
+    return formatter;
+};
+
+const getZonedPartsAtTimestamp = (timestamp: number, zone: string): WallDateParts => {
+    const formatted = getZoneFormatter(zone).format(new Date(timestamp));
+    const [month, day, year, hour, minute, second] = formatted.match(/\d+/g).map(Number);
+    return {
+        year: formatted.includes('BC') ? 1 - year : year,
+        monthIndex: month - 1,
+        day,
+        hour: hour % 24,
+        minute,
+        second,
+        millisecond: 0,
+    };
+};
+
+export const createZonedDate = (
+    year: number,
+    monthIndex: number,
+    day: number,
+    hour = 0,
+    minute = 0,
+    second = 0,
+    millisecond = 0
+): Date => {
+    const local = new Date(0);
+    local.setFullYear(year, monthIndex, day);
+    local.setHours(hour, minute, second, millisecond);
+    if (
+        local.getFullYear() !== year ||
+        local.getMonth() !== monthIndex ||
+        local.getDate() !== day ||
+        local.getHours() !== hour ||
+        local.getMinutes() !== minute ||
+        local.getSeconds() !== second ||
+        local.getMilliseconds() !== millisecond
+    ) {
+        const wallUtc = new Date(0);
+        wallUtc.setUTCFullYear(year, monthIndex, day);
+        wallUtc.setUTCHours(hour, minute, second, millisecond);
+        zonedWallDates.set(local, wallUtc);
+    }
+    return local;
+};
+
+export const hasZonedWallDate = (date: unknown): date is Date => date instanceof Date && zonedWallDates.has(date);
+
+export const getWallDateParts = (date: Date): WallDateParts => {
+    const wallUtc = zonedWallDates.get(date);
+    if (wallUtc) {
+        return {
+            year: wallUtc.getUTCFullYear(),
+            monthIndex: wallUtc.getUTCMonth(),
+            day: wallUtc.getUTCDate(),
+            hour: wallUtc.getUTCHours(),
+            minute: wallUtc.getUTCMinutes(),
+            second: wallUtc.getUTCSeconds(),
+            millisecond: wallUtc.getUTCMilliseconds(),
+        };
+    }
+    return {
+        year: date.getFullYear(),
+        monthIndex: date.getMonth(),
+        day: date.getDate(),
+        hour: date.getHours(),
+        minute: date.getMinutes(),
+        second: date.getSeconds(),
+        millisecond: date.getMilliseconds(),
+    };
+};
+
+export const getWallTimeMs = (date: Date): number => {
+    const wallUtc = zonedWallDates.get(date);
+    if (wallUtc) {
+        return wallUtc.getTime();
+    }
+    const wallUtcLocal = new Date(0);
+    wallUtcLocal.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+    wallUtcLocal.setUTCHours(date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
+    return wallUtcLocal.getTime();
+};
+
+export const toHostSafeTimeDate = (date: Date): Date => {
+    if (!isValidFnsDate(date)) {
+        return date;
+    }
+    const w = getWallDateParts(date);
+    return new Date(2000, 0, 1, w.hour, w.minute, w.second, w.millisecond);
+};
+
+export const areZonedDatesEqual = (a: unknown, b: unknown): boolean => {
+    if (a === b) {
+        return true;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((item, idx) => areZonedDatesEqual(item, b[idx]));
+    }
+    if (a instanceof Date && b instanceof Date) {
+        if (zonedWallDates.has(a) || zonedWallDates.has(b)) {
+            return getWallTimeMs(a) === getWallTimeMs(b);
+        }
+        return a.getTime() === b.getTime();
+    }
+    return false;
+};
+
+const formattingTokensRegExp = /[yYQqMLwIdDecihHKkms]o|(\w)\1*|''|'(''|[^'])+('|$)|./g;
+const longFormattingTokensRegExp = /P+p+|P+|p+|''|'(''|[^'])+('|$)|./g;
+const timeTokenLetters = new Set(['a', 'b', 'B', 'h', 'H', 'K', 'k', 'm', 's', 'S']);
+const dateTokenLetters = new Set(['G', 'y', 'Y', 'R', 'u', 'Q', 'q', 'M', 'L', 'w', 'I', 'd', 'D', 'E', 'e', 'c', 'i']);
+const widthMap: Record<number, 'short' | 'medium' | 'long' | 'full'> = {
+    1: 'short',
+    2: 'medium',
+    3: 'long',
+    4: 'full',
+};
+
+const expandLongFormatTokens = (formatToken: string, locale?: Locale): string => {
+    const formatLong = (locale || enUS).formatLong;
+    if (!formatLong) {
+        return formatToken;
+    }
+    return formatToken
+        .replace(longFormattingTokensRegExp, substring => {
+            const first = substring[0];
+            if (first === "'" || (first !== 'P' && first !== 'p')) {
+                return substring;
+            }
+            if (substring.includes('p') && substring.includes('P')) {
+                const pIdx = substring.indexOf('p');
+                const dateWidth = widthMap[Math.min(pIdx, 4)] || 'full';
+                const timeWidth = widthMap[Math.min(substring.length - pIdx, 4)] || 'full';
+                return formatLong.dateTime({ width: dateWidth })
+                    .replace('{{date}}', formatLong.date({ width: dateWidth }))
+                    .replace('{{time}}', formatLong.time({ width: timeWidth }));
+            }
+            const width = widthMap[Math.min(substring.length, 4)] || 'full';
+            return first === 'P' ? formatLong.date({ width }) : formatLong.time({ width });
+        });
+};
+
+export const formatZonedDate = (date: Date, formatToken: string, options?: { locale?: Locale }): string => {
+    const wallUtc = date instanceof Date ? zonedWallDates.get(date) : undefined;
+    if (!wallUtc || !isValidFnsDate(date)) {
+        return dateFnsWallFormat(date, formatToken, options);
+    }
+    const dateProxy = new Date(0);
+    dateProxy.setFullYear(wallUtc.getUTCFullYear(), wallUtc.getUTCMonth(), wallUtc.getUTCDate());
+    dateProxy.setHours(12, 0, 0, 0);
+    const timeProxy = new Date(2000, 0, 1, wallUtc.getUTCHours(), wallUtc.getUTCMinutes(), wallUtc.getUTCSeconds(), wallUtc.getUTCMilliseconds());
+    const expanded = expandLongFormatTokens(formatToken, options?.locale);
+    const tokens = expanded.match(formattingTokensRegExp) || [];
+    return tokens
+        .map(token => {
+            if (token === "''") {
+                return "'";
+            }
+            const first = token[0];
+            if (first === "'") {
+                return token.replace(/^'([^]*?)'?$/, '$1').replace(/''/g, "'");
+            }
+            if (timeTokenLetters.has(first)) {
+                return dateFnsWallFormat(timeProxy, token, options);
+            }
+            if (dateTokenLetters.has(first)) {
+                return dateFnsWallFormat(dateProxy, token, options);
+            }
+            if (/[a-zA-Z]/.test(first)) {
+                return dateFnsWallFormat(date, token, options);
+            }
+            return token;
+        })
+        .join('');
+};
+
+const hasExplicitTimezoneOrEpochToken = (formatToken: string): boolean => {
+    const stripped = formatToken.replace(/''|'(''|[^'])+('|$)/g, '');
+    return /[xXtT]/.test(stripped);
+};
+
+export const parseZonedWallDate = (
+    value: string,
+    formatToken?: string,
+    baseDate?: Date,
+    locale?: Locale
+): Date | null => {
+    if (!value || !formatToken || hasExplicitTimezoneOrEpochToken(formatToken)) {
+        return null;
+    }
+    const expanded = expandLongFormatTokens(formatToken, locale);
+    if (hasExplicitTimezoneOrEpochToken(expanded)) {
+        return null;
+    }
+    const refParts = getWallDateParts(baseDate || new Date());
+    const safeRefDate = new Date(0);
+    safeRefDate.setFullYear(refParts.year, refParts.monthIndex, refParts.day);
+    safeRefDate.setHours(refParts.hour, refParts.minute, refParts.second, refParts.millisecond);
+    // Append `' Z'` + `' X'` so date-fns skips DateToSystemTimezoneSetter and leaves parsed wall fields in UTC.
+    let parsed: Date;
+    try {
+        parsed = dateFnsParse(`${value} Z`, `${expanded} X`, safeRefDate, { locale });
+    } catch {
+        return null;
+    }
+    if (!isValidFnsDate(parsed) || String(parsed.getUTCFullYear()).length > 4) {
+        return null;
+    }
+    return createZonedDate(
+        parsed.getUTCFullYear(),
+        parsed.getUTCMonth(),
+        parsed.getUTCDate(),
+        parsed.getUTCHours(),
+        parsed.getUTCMinutes(),
+        parsed.getUTCSeconds(),
+        parsed.getUTCMilliseconds()
+    );
+};
+
 /* istanbul ignore next */
 const format = (date: number | Date, formatToken: string, options?: any) => {
     if (options && options.timeZone != null && options.timeZone !== '') {
         const timeZone = toIANA(options.timeZone);
         options = { ...options, timeZone };
 
-        date = dateFnsUtcToZonedTime(date, timeZone, options);
+        const zoned = utcToZonedTime(date, timeZone, options);
+        return formatZonedDate(zoned, formatToken, options);
     }
 
     return dateFnsFormat(date, formatToken, options);
@@ -180,7 +428,26 @@ const format = (date: number | Date, formatToken: string, options?: any) => {
  * 
  * @see https://github.com/marnusw/date-fns-tz#utctozonedtime
  */
-const utcToZonedTime = (date: string | number | Date, timeZone: string | number, options?: OptionsWithTZ) => dateFnsUtcToZonedTime(date, toIANA(timeZone), options);
+const utcToZonedTime = (date: string | number | Date, timeZone: string | number, options?: OptionsWithTZ) => {
+    const zone = toIANA(timeZone);
+    if (typeof zone !== 'string' || !isValidTimezoneIANAString(zone)) {
+        return dateFnsUtcToZonedTime(date, zone, options);
+    }
+    const parsed = toDate(date, options);
+    if (isNaN(parsed.getTime())) {
+        return parsed;
+    }
+    const parts = getZonedPartsAtTimestamp(parsed.getTime(), zone);
+    return createZonedDate(
+        parts.year,
+        parts.monthIndex,
+        parts.day,
+        parts.hour,
+        parts.minute,
+        parts.second,
+        parsed.getMilliseconds()
+    );
+};
 
 /**
  * Given a date and any time zone, returns a Date with the equivalent UTC time
@@ -206,23 +473,16 @@ const zonedTimeToUtc = (date: string | number | Date, timeZone: string | number,
         return parsed;
     }
     // Recovering a host-local gap input requires retaining wall-clock fields before constructing Date.
+    const wallParts = getWallDateParts(date);
     const wallDate = new Date(0);
-    wallDate.setUTCFullYear(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-    wallDate.setUTCHours(parsed.getHours(), parsed.getMinutes(), parsed.getSeconds(), parsed.getMilliseconds());
+    wallDate.setUTCFullYear(wallParts.year, wallParts.monthIndex, wallParts.day);
+    wallDate.setUTCHours(wallParts.hour, wallParts.minute, wallParts.second, wallParts.millisecond);
     const wallTime = wallDate.getTime();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: zone,
-        hour12: false,
-        era: 'short',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit',
-    });
     const offsetAt = (timestamp: number) => {
-        const formatted = formatter.format(new Date(timestamp));
-        const [month, day, year, hour, minute, second] = formatted.match(/\d+/g).map(Number);
+        const parts = getZonedPartsAtTimestamp(timestamp, zone);
         const zoned = new Date(0);
-        zoned.setUTCFullYear(formatted.includes('BC') ? 1 - year : year, month - 1, day);
-        zoned.setUTCHours(hour % 24, minute, second, 0);
+        zoned.setUTCFullYear(parts.year, parts.monthIndex, parts.day);
+        zoned.setUTCHours(parts.hour, parts.minute, parts.second, 0);
         return zoned.getTime() - Math.floor(timestamp / 1000) * 1000;
     };
     // Resolve offsets from UTC instants so DST choices do not depend on the host timezone. The rule matches

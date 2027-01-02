@@ -4,7 +4,7 @@ import { get, isObject, isString, isEqual, isFunction } from 'lodash';
 import BaseFoundation, { DefaultAdapter } from '../base/foundation';
 import { isValidDate, isTimestamp } from './_utils/index';
 import isNullOrUndefined from '../utils/isNullOrUndefined';
-import { utcToZonedTime, zonedTimeToUtc } from '../utils/date-fns-extra';
+import { areZonedDatesEqual, formatZonedDate, getWallTimeMs, utcToZonedTime, zonedTimeToUtc } from '../utils/date-fns-extra';
 import { compatibleParse } from './_utils/parser';
 import { getDefaultFormatTokenByType } from './_utils/getDefaultFormatToken';
 import { strings } from './constants';
@@ -393,7 +393,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
     resetCachedSelectedValue(willUpdateDates?: Date[]) {
         const { value, cachedSelectedValue } = this._adapter.getStates();
         const newCachedSelectedValue = Array.isArray(willUpdateDates) ? willUpdateDates : value;
-        if (!isEqual(newCachedSelectedValue, cachedSelectedValue)) {
+        if (!areZonedDatesEqual(newCachedSelectedValue, cachedSelectedValue)) {
             this._adapter.updateCachedSelectedValue(newCachedSelectedValue);
         }
     }
@@ -451,7 +451,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
         // 通过 setTimeout 保证需要获取到最新的 state 状态
         setTimeout(() => {
             const { value, cachedSelectedValue } = this._adapter.getStates();
-            if (!isEqual(value, cachedSelectedValue)) {
+            if (!areZonedDatesEqual(value, cachedSelectedValue)) {
                 this.resetCachedSelectedValue(value);
             }
         }, 0);
@@ -530,7 +530,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
             // Updates the selected value when entering a valid date
             const changedDates = this._getChangedDates(result);
             if (!this._someDateDisabled(changedDates, result)) {
-                if (!isEqual(result, stateValue)) {
+                if (!areZonedDatesEqual(result, stateValue)) {
                     this._notifyChange(result);
                 }
             }
@@ -559,7 +559,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
         if ((result && result.length)) {
             const changedDates = this._getChangedDates(result);
             if (!this._someDateDisabled(changedDates, result)) {
-                if (!isEqual(result, stateValue)) {
+                if (!areZonedDatesEqual(result, stateValue)) {
                     if (!this._isControlledComponent() && !this._adapter.needConfirm()) {
                         this._adapter.updateValue(result);
                     }
@@ -671,7 +671,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
         this._updateValueAndInput(parsedResult);
         const { value: stateValue } = this.getStates();
         const changedDates = this._getChangedDates(parsedResult);
-        if (!this._someDateDisabled(changedDates, parsedResult) && !isEqual(parsedResult, stateValue)) {
+        if (!this._someDateDisabled(changedDates, parsedResult) && !areZonedDatesEqual(parsedResult, stateValue)) {
             this._notifyChange(parsedResult);
         }
     }
@@ -686,19 +686,19 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
     parseInput(input = '', format?: string) {
         let result: Date[] = [];
         // console.log(input);
-        const { dateFnsLocale, rangeSeparator } = this.getProps();
+        const { dateFnsLocale, rangeSeparator, timeZone } = this.getProps();
 
         if (input && input.length) {
             const type = this.getProp('type');
             const formatToken = format || this.getProp('format') || getDefaultFormatTokenByType(type);
             let parsedResult,
                 formatedInput;
-            const nowDate = new Date();
+            const nowDate = isValidTimeZone(timeZone) ? utcToZonedTime(new Date(), timeZone) : new Date();
             switch (type) {
                 case 'date':
                 case 'dateTime':
                 case 'month':
-                    parsedResult = input ? compatibleParse(input, formatToken, nowDate, dateFnsLocale) : '';
+                    parsedResult = input ? compatibleParse(input, formatToken, nowDate, dateFnsLocale, timeZone) : '';
                     formatedInput = parsedResult && isValid(parsedResult) && this.localeFormat(parsedResult as Date, formatToken);
                     if (parsedResult && formatedInput === input) {
                         result = [parsedResult as Date];
@@ -712,7 +712,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
                     parsedResult =
                         values &&
                         values.reduce((arr, cur) => {
-                            const parsedVal = cur && compatibleParse(cur, formatToken, nowDate, dateFnsLocale);
+                            const parsedVal = cur && compatibleParse(cur, formatToken, nowDate, dateFnsLocale, timeZone);
                             parsedVal && arr.push(parsedVal);
                             return arr;
                         }, []);
@@ -720,7 +720,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
                         parsedResult &&
                         parsedResult.map(v => v && isValid(v) && this.localeFormat(v, formatToken)).join(separator);
                     if (parsedResult && formatedInput === input) {
-                        parsedResult.sort((d1, d2) => d1.getTime() - d2.getTime());
+                        parsedResult.sort((d1, d2) => getWallTimeMs(d1) - getWallTimeMs(d2));
                         result = parsedResult;
                     }
                     break;
@@ -753,17 +753,17 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
      */
     parseInputLoose(input = ''): Array<Date | null> {
         let result: Array<Date | null> = [];
-        const { dateFnsLocale, rangeSeparator, type, format } = this.getProps();
+        const { dateFnsLocale, rangeSeparator, type, format, timeZone } = this.getProps();
 
         if (input && input.length) {
             const formatToken = format || getDefaultFormatTokenByType(type);
             let parsedResult, formatedInput;
-            const nowDate = new Date();
+            const nowDate = isValidTimeZone(timeZone) ? utcToZonedTime(new Date(), timeZone) : new Date();
             switch (type) {
                 case 'date':
                 case 'dateTime':
                 case 'month':
-                    const _parsedResult = compatibleParse(input, formatToken, nowDate, dateFnsLocale);
+                    const _parsedResult = compatibleParse(input, formatToken, nowDate, dateFnsLocale, timeZone);
                     if (isValidDate(_parsedResult)) {
                         formatedInput = this.localeFormat(_parsedResult as Date, formatToken);
                         if (formatedInput === input) {
@@ -782,7 +782,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
                         values &&
                         values.reduce((arr, cur) => {
                             let parsedVal = null;
-                            const _parsedResult = compatibleParse(cur, formatToken, nowDate, dateFnsLocale);
+                            const _parsedResult = compatibleParse(cur, formatToken, nowDate, dateFnsLocale, timeZone);
                             if (isValidDate(_parsedResult)) {
                                 formatedInput = this.localeFormat(_parsedResult as Date, formatToken);
                                 if (formatedInput === cur) {
@@ -793,7 +793,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
                             return arr;
                         }, []);
                     if (Array.isArray(parsedResult) && parsedResult.every(item => isValid(item))) {
-                        parsedResult.sort((d1, d2) => d1.getTime() - d2.getTime());
+                        parsedResult.sort((d1, d2) => getWallTimeMs(d1) - getWallTimeMs(d2));
                     }
                     result = parsedResult;
                     break;
@@ -1031,7 +1031,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
                     this._adapter.updateInsetInputValue(insetInputValue);
                 }
             }
-            if (!isEqual(value, stateValue)) {
+            if (!areZonedDatesEqual(value, stateValue)) {
                 this._notifyChange(value);
             }
         }
@@ -1218,18 +1218,18 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
             case 'dateTimeRange':
                 const [lastStart, lastEnd] = lastDate;
                 const [start, end] = dates;
-                if (!isDateEqual(start, lastStart)) {
+                if (!areZonedDatesEqual(start, lastStart)) {
                     changedDates.push(start);
                 }
-                if (!isDateEqual(end, lastEnd)) {
+                if (!areZonedDatesEqual(end, lastEnd)) {
                     changedDates.push(end);
                 }
                 break;
             default:
-                const lastValueSet = new Set<number>();
-                lastDate.forEach(value => lastValueSet.add(isDate(value) && value.valueOf()));
+                const lastValueSet = new Set<number | false>();
+                lastDate.forEach(value => lastValueSet.add(isDate(value) && getWallTimeMs(value)));
                 for (const date of dates) {
-                    if (!lastValueSet.has(isDate(date) && date.valueOf())) {
+                    if (!lastValueSet.has(isDate(date) && getWallTimeMs(date))) {
                         changedDates.push(date);
                     }
                 }
@@ -1288,7 +1288,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
      */
     localeFormat(date: Date, token: string) {
         const dateFnsLocale = this._adapter.getProp('dateFnsLocale');
-        return format(date, token, { locale: dateFnsLocale });
+        return formatZonedDate(date, token, { locale: dateFnsLocale });
     }
 
     _isRangeType = () => {
